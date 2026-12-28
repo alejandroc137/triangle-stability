@@ -116,8 +116,8 @@ dialog::backdrop{background:#0008}
       <div class="bar">
         <button id="play" class="primary">Pause</button>
         <button id="reset">Restart</button>
-        <button id="viewRot" title="Turn with the triangle, so that a stable triangle seems to stand almost still">Turning view</button>
         <button id="viewIn" title="The view of an observer who does not rotate">Outside view</button>
+        <button id="viewRot" title="Turn with the triangle, so that a stable triangle seems to stand almost still">Turning view</button>
         <label for="speed">Speed</label><input type="range" id="speed" min="0" max="100" style="flex:1;min-width:60px;max-width:160px" title="Turns of the triangle per second of animation">
         <span id="speedText" class="hint" style="white-space:nowrap"></span>
       </div>
@@ -653,7 +653,7 @@ const parse = text => Number(String(text).trim().replace(/−/g, "-").replace(",
 
 const settings = {mode: "law", law: "newton", params: {}, masses: [1, 1e-3, 0], nudge: 1e-3, direction: "random", seed: 7};
 const memory = {law: {}, shape: {}};  // parameters of each law, kept when switching
-let sys = null, run = null, playing = true, view = "rot", speed = 1, mapRange = 1, mapOrigin = [0, 0];
+let sys = null, run = null, playing = true, view = "in", speed = 0.1, mapRange = 1, mapOrigin = [0, 0];
 
 /* ----- controls ----- */
 function addSlider(parent, spec, value, onChange) {
@@ -799,10 +799,10 @@ function advance(time, budget = 12) {  // integrate by `time`, spending at most 
   }
 }
 
-function setSpeed(value) { speed = value; $("speed").value = 100 * Math.log(value / 0.05) / Math.log(4000); $("speedText").textContent = `${format(value, 2)} turns/s`; }
+const SLOWEST = 0.02, FASTEST = 2;  // turns of the triangle per second, logarithmic slider
+function setSpeed(value) { speed = value; $("speed").value = 100 * Math.log(value / SLOWEST) / Math.log(FASTEST / SLOWEST); $("speedText").textContent = `${format(value, 2)} turns/s`; }
 function refresh(exampleLoaded = false) {
   sys = buildSystem(settings); describe(); restart();
-  if (run) setSpeed(Math.min(100, Math.max(0.2, run.span / (2 * Math.PI) / 25)));
   if (exampleLoaded && sys.m) zoomMap(Math.max(...sys.m) > 0.88);
   scheduleMap(); drawSpectrum(); drawAll();
 }
@@ -841,7 +841,7 @@ function drawStage() {
   for (let i = 0; i < 3; i++) reach = Math.max(reach, 1.1 * Math.abs(now[2 * i + 1] - center[1]), 1.1 * Math.abs(now[2 * i] - center[0]) * h / w);
   run.reach = Math.max(run.reach && run.reachView === view ? run.reach : 0, reach); run.reachView = view;
   const scale = (h / 2 - 14) / run.reach, X = v => w / 2 + (v - center[0]) * scale, Y = v => h / 2 - (v - center[1]) * scale;
-  geometry = {center, scale, w, h};
+  geometry = {center, scale, w, h, now};
   // Original triangle.
   if (rotating) { c.strokeStyle = css("--soft"); c.setLineDash([5, 5]); c.lineWidth = 1; c.beginPath(); [0, 1, 2].forEach(i => c.lineTo(X(x0[2 * i]), Y(x0[2 * i + 1]))); c.closePath(); c.stroke(); c.setLineDash([]); }
   // Trails: everything in the rotating view, the recent part otherwise.
@@ -957,14 +957,17 @@ let drag = null;
 const stage = $("stage");
 const pointer = e => { const b = stage.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
 stage.addEventListener("pointerdown", e => {
-  if (settings.mode !== "shape" || !run || view !== "rot") return;
-  const [px, py] = pointer(e), {center, scale, w, h} = geometry, x = run.x0;
-  const hit = [0, 1, 2].find(i => Math.hypot(px - (w / 2 + (x[2 * i] - center[0]) * scale), py - (h / 2 - (x[2 * i + 1] - center[1]) * scale)) < 26);
+  if (settings.mode !== "shape" || !run) return;
+  const [px, py] = pointer(e), {center, scale, w, h, now} = geometry;
+  const hit = [0, 1, 2].find(i => Math.hypot(px - (w / 2 + (now[2 * i] - center[0]) * scale), py - (h / 2 - (now[2 * i + 1] - center[1]) * scale)) < 26);
   if (hit === undefined) return;
+  // Start from the triangle before the nudge, turned as it is on the screen.
+  const a = view === "rot" ? 0 : turnAngle(run.I.y), co = Math.cos(a), si = Math.sin(a), x = [];
+  for (let i = 0; i < 3; i++) x.push(co * run.x0[2 * i] - si * run.x0[2 * i + 1], si * run.x0[2 * i] + co * run.x0[2 * i + 1]);
   drag = {i: hit, x: [...x], center, scale, w, h, unit: Math.max(...sys.rawSides)}; stage.setPointerCapture(e.pointerId); e.preventDefault();
 });
 stage.addEventListener("pointermove", e => {
-  if (!drag) { stage.style.cursor = settings.mode === "shape" && view === "rot" ? "grab" : "default"; return; }
+  if (!drag) { stage.style.cursor = settings.mode === "shape" ? "grab" : "default"; return; }
   const [px, py] = pointer(e), x = [...drag.x];
   x[2 * drag.i] = drag.center[0] + (px - drag.w / 2) / drag.scale; x[2 * drag.i + 1] = drag.center[1] - (py - drag.h / 2) / drag.scale;
   const r = sidesOf(x).map(v => +(v * drag.unit).toPrecision(4));
@@ -995,7 +998,7 @@ function switchMode(mode) {
 $("play").addEventListener("click", () => { if (run && run.ended) restart(), playing = true; else playing = !playing; drawAll(); });
 $("reset").addEventListener("click", () => { restart(); playing = true; drawAll(); });
 $("viewRot").addEventListener("click", () => { view = "rot"; drawAll(); }); $("viewIn").addEventListener("click", () => { view = "in"; drawAll(); });
-$("speed").addEventListener("input", e => { speed = 0.05 * 4000 ** (e.target.value / 100); $("speedText").textContent = `${format(speed, 2)} turns/s`; });
+$("speed").addEventListener("input", e => { speed = SLOWEST * (FASTEST / SLOWEST) ** (e.target.value / 100); $("speedText").textContent = `${format(speed, 2)} turns/s`; });
 $("zoomFull").addEventListener("click", () => { zoomMap(false); scheduleMap(); }); $("zoomCorner").addEventListener("click", () => { zoomMap(true); scheduleMap(); });
 $("map").addEventListener("click", e => {
   const b = $("map").getBoundingClientRect(), {left, top, side} = mapBox(b.width, b.height);
@@ -1009,6 +1012,7 @@ window.addEventListener("resize", () => { drawAll(); drawSpectrum(); drawMap(); 
 window.addEventListener("hashchange", () => loadExample(location.hash.slice(1)));
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { drawAll(); drawSpectrum(); scheduleMap(); });
 
+setSpeed(speed);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;  // respect the system setting
 if (!loadExample(location.hash.slice(1), !calm)) loadExample("hektor", !calm);
 requestAnimationFrame(t => { lastFrame = t; animate(t); });
