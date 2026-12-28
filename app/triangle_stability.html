@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rotating triangles: stable or unstable?</title>
+<!--
+  Student companion of J. A. Arredondo and A. Cárdenas-Avendaño,
+  "Linear stability of triangular relative equilibria under arbitrary central forces".
+  The authors used Claude (Anthropic) to generate this page, including its code and texts.
+
+  One self-contained file: open it in any browser, no installation and no network.
+  The script has five parts:
+    1. Theory       the cubic of Theorem 1 and the stability test of Theorem 2
+    2. Pair laws    from the choice of a law (or of a triangle) to sides and stiffnesses
+    3. Motion       the full equations of motion and an adaptive integrator
+    4. Examples     the cases discussed in the paper
+    5. Page         controls, drawings and texts
+  Units inside the script: total mass 1, rotation rate 1, longest side 1.
+  Side k lies opposite body k, as in Fig. 1 of the paper.
+-->
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2430;--soft:#5b6676;--line:#d9dee6;--stable:#0072B2;--unstable:#C4500A;
+--edge:#8a5a00;--b1:#D98E00;--b2:#0072B2;--b3:#00875F;--accent:#2b4c7e;--canvas:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b2129;--ink:#e7ebf1;--soft:#a3aebd;--line:#343d49;
+--stable:#58b0e6;--unstable:#f0874a;--edge:#e3b341;--b1:#f0b440;--b2:#58b0e6;--b3:#3cc79a;--accent:#8db4ec;--canvas:#151a21}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:14px 18px 6px;max-width:1500px;margin:auto}
+h1{font-size:1.4rem;margin:0 0 2px}h2{font-size:1rem;margin:0 0 8px}h3{font-size:.95rem;margin:12px 0 4px}
+footer{max-width:1500px;margin:auto;padding:0 18px 24px;color:var(--soft);font-size:.88rem}footer p{margin:0;border-top:1px solid var(--line);padding-top:12px;max-width:none}
+header p{margin:0 0 8px;color:var(--soft);max-width:80ch}
+main{display:grid;grid-template-columns:330px minmax(380px,1fr) 340px;gap:12px;padding:6px 18px 24px;max-width:1500px;margin:auto;align-items:start}
+.col{display:grid;gap:12px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
+.hint{color:var(--soft);font-size:.86rem;margin:4px 0}
+button,select,input[type=number],input[type=text]{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 9px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}
+button[aria-pressed=true],button.primary{background:var(--accent);color:var(--card);border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select{width:100%}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.row{display:grid;grid-template-columns:1fr 92px;gap:2px 8px;align-items:center;margin:8px 0}
+.row label{grid-column:1/3;font-size:.9rem}.row input[type=range]{width:100%;margin:0;accent-color:var(--accent)}
+.row input[type=text]{width:92px;padding:3px 6px;text-align:right}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.bar label{font-size:.88rem;color:var(--soft)}
+canvas{display:block;width:100%;background:var(--canvas);border-radius:6px;touch-action:pan-y}
+#stage{height:430px}#plot{height:170px}#spectrum{height:170px}#map{height:260px;cursor:crosshair}
+#verdict{border-left:6px solid var(--soft)}
+#verdict.stable{border-color:var(--stable)}#verdict.unstable{border-color:var(--unstable)}#verdict.edge{border-color:var(--edge)}
+#verdict strong.big{display:block;font-size:1.2rem}
+.stable strong.big{color:var(--stable)}.unstable strong.big{color:var(--unstable)}.edge strong.big{color:var(--edge)}
+table{border-collapse:collapse;width:100%;font-size:.88rem;font-variant-numeric:tabular-nums}
+td,th{padding:3px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}td:last-child{text-align:right}
+.ok{color:var(--stable)}.bad{color:var(--unstable)}.eq{color:var(--edge)}
+#live{min-height:2.9em;margin:8px 0 0}
+details{margin:4px 0}summary{cursor:pointer;font-weight:600}
+dialog{max-width:680px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:18px 22px}
+dialog::backdrop{background:#0008}
+.dot{display:inline-block;width:.75em;height:.75em;border-radius:50%;margin-right:.35em}
+@media (max-width:1180px){main{grid-template-columns:320px 1fr}.col:last-child{grid-column:1/3;grid-template-columns:1fr 1fr}}
+@media (max-width:760px){main{grid-template-columns:minmax(0,1fr);padding:6px 10px 20px}.col{display:contents}.card{order:3}.col:nth-child(2) .card{order:1}#verdict{order:2}.col:last-child .card:not(#verdict){order:4}#stage{height:330px}header{padding:12px 12px 4px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rotating triangles: stable or unstable?</h1>
+  <p>Three bodies that attract each other can turn together as a rigid triangle. Choose the masses and the force, see what the theory predicts, then nudge the bodies and watch what they do.</p>
+  <div class="bar">
+    <button id="openHelp">How to use this page</button>
+    <button id="openTheory">What stability means</button>
+    <button id="openLimits">What is left out</button>
+  </div>
+</header>
+<main>
+  <div class="col">
+    <section class="card">
+      <h2><label for="preset">1. Start from an example</label></h2>
+      <select id="preset"></select>
+      <p class="hint" id="presetText"></p>
+    </section>
+    <section class="card">
+      <h2>2. Triangle and force</h2>
+      <div class="tabs" role="group" aria-label="What do you want to choose?">
+        <button id="modeLaw" title="Choose a force law. The page finds the triangle that can rotate rigidly.">Pick a law</button>
+        <button id="modeShape" title="Choose the three distances. The page adjusts the strength of each force so that this triangle can rotate rigidly.">Pick a triangle</button>
+      </div>
+      <p class="hint" id="modeText"></p>
+      <div id="shapeControls"></div>
+      <p class="hint" id="shapeInfo"></p>
+    </section>
+    <section class="card">
+      <h2>3. Masses</h2>
+      <p class="hint">Only the ratios matter. The sliders are logarithmic: each quarter of the track is a factor of 1000.</p>
+      <div id="massControls"></div>
+      <label><input type="checkbox" id="massless"> Body 3 is a massless particle</label>
+      <p class="hint" id="massInfo"></p>
+    </section>
+    <section class="card">
+      <h2>4. Nudge</h2>
+      <div id="nudgeControls"></div>
+      <label for="direction" style="font-size:.9rem">Direction of the nudge</label>
+      <select id="direction" title="The growing mode is the displacement that grows fastest. It exists only for unstable triangles.">
+        <option value="random">Random displacement of the three bodies</option>
+        <option value="mode">Along the fastest-growing mode, if there is one</option>
+      </select>
+      <div class="bar"><button id="another" title="Use a different random displacement">Another random nudge</button></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <h2>Motion after the nudge</h2>
+      <canvas id="stage" role="img" aria-label="Animation of the three bodies"></canvas>
+      <div class="bar">
+        <button id="play" class="primary">Pause</button>
+        <button id="reset">Restart</button>
+        <button id="viewRot" title="Turn with the triangle, so that a stable triangle seems to stand almost still">Turning view</button>
+        <button id="viewIn" title="The view of an observer who does not rotate">Outside view</button>
+        <label for="speed">Speed</label><input type="range" id="speed" min="0" max="100" style="flex:1;min-width:60px;max-width:160px" title="Turns of the triangle per second of animation">
+        <span id="speedText" class="hint" style="white-space:nowrap"></span>
+      </div>
+      <p id="live" aria-live="off"></p>
+    </section>
+    <section class="card">
+      <h2>How much has the triangle changed?</h2>
+      <canvas id="plot" role="img" aria-label="Largest relative change of a side against time"></canvas>
+      <p class="hint" id="plotText"></p>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card" id="verdict" aria-live="polite">
+      <h2>Prediction of the theory</h2>
+      <strong class="big" id="verdictTitle"></strong>
+      <p id="verdictText" style="margin:6px 0"></p>
+      <table id="tests"></table>
+      <details><summary>The three modes</summary><table id="modes"></table></details>
+      <details><summary>Stiffness of each side</summary><table id="stiff"></table></details>
+    </section>
+    <section class="card">
+      <h2>Growth and oscillation</h2>
+      <canvas id="spectrum" role="img" aria-label="Eigenvalues in the complex plane"></canvas>
+      <p class="hint">Each dot is one way of moving, &lambda;/&omega;. Height is the oscillation frequency. A dot to the right of the vertical axis grows exponentially.</p>
+    </section>
+    <section class="card">
+      <h2>Which masses are stable?</h2>
+      <canvas id="map" role="img" aria-label="Map of stable and unstable masses"></canvas>
+      <div class="bar"><button id="zoomFull">All masses</button><button id="zoomCorner">Close-up of your choice</button></div>
+      <p class="hint">Same force and settings, other masses. Blue is stable and orange unstable. The circle is your choice. Click to move it.</p>
+    </section>
+  </div>
+</main>
+<footer>
+  <p><b>Credits.</b> J. A. Arredondo and A. Cárdenas-Avendaño. This page accompanies their paper &ldquo;Linear stability of triangular relative equilibria under arbitrary central forces&rdquo;. The authors used Claude, an AI model by Anthropic, to generate this page, including its code and texts.</p>
+</footer>
+
+<dialog id="help"><h2>How to use this page</h2>
+<ol>
+<li><b>Choose an example</b>, or build your own system with the panels below it.</li>
+<li><b>Pick a law</b> if you want to start from the physics. The distances then follow from the law, because the triangle can turn rigidly only if the three pairs exert the same force per unit distance. With one Newtonian law for all pairs, the triangle is always equilateral.</li>
+<li><b>Pick a triangle</b> if you want to start from the distances. Use the sliders or drag the bodies in the picture. The page then adjusts the strength of each of the three forces to make that triangle possible, and shows you the strengths.</li>
+<li><b>Set the masses.</b> Tick the box to make body 3 a particle that feels the others but does not pull on them.</li>
+<li><b>Read the prediction</b> at the right, press Restart, and compare it with the motion.</li>
+</ol>
+<p>In every number box you can type values such as <code>0.0385</code> or <code>6.8e-4</code>. To link to an example, add its name to the address, for instance <code>#hektor</code>.</p>
+<p><b>Something to try.</b> Load "Just below the Newtonian limit", then raise the mass of body 2 a little. Increase the nudge of a stable triangle and see when the prediction for small nudges stops being useful.</p>
+<form method="dialog"><button>Close</button></form></dialog>
+
+<dialog id="theory"><h2>What stability means</h2>
+<p>A pencil standing on its tip is in equilibrium, and so is a marble at the bottom of a bowl. Push both a little: the pencil falls and the marble rolls back and forth. The rotating triangle can behave in either way.</p>
+<ul>
+<li><b class="ok">Linearly stable.</b> After a tiny nudge the three sides oscillate and stay close to their original lengths.</li>
+<li><b class="bad">Unstable.</b> Some tiny nudge grows exponentially: it doubles again and again until the triangle is lost.</li>
+<li><b class="eq">On the boundary.</b> Nothing grows exponentially, but some nudges grow slowly, usually in proportion to the time.</li>
+</ul>
+<h3>What decides</h3>
+<p>For each side only one property of the force matters besides the shape: the <b>stiffness</b> &kappa;, which says how fast the force falls off with distance. If the force is proportional to 1/r<sup>n</sup>, then &kappa; = n + 1: 3 for gravity, 0 for a spring.</p>
+<p>The masses, the angles and the three stiffnesses give a cubic equation, z&sup3; + c<sub>2</sub>z&sup2; + c<sub>1</sub>z + c<sub>0</sub> = 0. Its three roots describe the three ways in which the triangle can change shape. A negative root is an oscillation. The triangle is linearly stable when c<sub>2</sub>, c<sub>1</sub>, c<sub>0</sub> and the discriminant of the cubic are all positive.</p>
+<p>For Newtonian gravity this gives the classical condition of Gascheau and Routh, 27(m<sub>1</sub>m<sub>2</sub> + m<sub>1</sub>m<sub>3</sub> + m<sub>2</sub>m<sub>3</sub>) &lt; (m<sub>1</sub> + m<sub>2</sub> + m<sub>3</sub>)&sup2;. One body must be much heavier than the others.</p>
+<h3>Two ways of being stable</h3>
+<p>Some triangles are stable like the marble: any change of shape costs energy. Others, among them every stable triangle of spherical bodies held by Newtonian gravity, sit on an energy saddle, and it is the rotation (the Coriolis force) that prevents them from falling apart.</p>
+<form method="dialog"><button>Close</button></form></dialog>
+
+<dialog id="limits"><h2>What is left out</h2>
+<ul>
+<li><b>Motion stays in a plane.</b> A triangle that is stable here can still be unstable to a push out of the plane, as in the elongated-body example.</li>
+<li><b>The prediction is for very small nudges.</b> The animation solves the full equations, so a large nudge can destroy a stable triangle.</li>
+<li><b>Stable does not mean stable forever.</b> When the energy has a saddle, the linear theory does not settle what happens after very long times. The animation covers only the time you watch.</li>
+<li><b>Tuned forces are a construction.</b> In "Pick a triangle" the three strengths are chosen to fit the shape. Few natural systems have such forces.</li>
+<li><b>Simplified bodies.</b> No friction, no radiation drag, circular orbits before the nudge, and spin axes perpendicular to the plane for oblate bodies.</li>
+</ul>
+<p>The theory, proofs and sources are in the paper. The Python notebook in the same repository reproduces its numbers and figures.</p>
+<form method="dialog"><button>Close</button></form></dialog>
+
+<script>
+"use strict";
+/* ================================================================== */
+/* 1. Theory                                                          */
+/* ================================================================== */
+
+// sin^2 of the interior angles from the three sides; null if they do not form a triangle.
+function sin2Angles(r) {
+  if (!(r[0] < r[1] + r[2] && r[1] < r[0] + r[2] && r[2] < r[0] + r[1])) return null;
+  return r.map((_, k) => {
+    const a = r[(k + 1) % 3], b = r[(k + 2) % 3];
+    const c = (a * a + b * b - r[k] * r[k]) / (2 * a * b);
+    return 1 - c * c;
+  });
+}
+
+// Coefficients (c2, c1, c0) of Theorem 1. The masses m add up to 1.
+function cubic(m, r, kappa) {
+  const s = sin2Angles(r);
+  let twiceMean = 0, Em = 0, Es = 0, Ew = 0;
+  for (let k = 0; k < 3; k++) {
+    const i = (k + 1) % 3, j = (k + 2) % 3, product = kappa[i] * kappa[j];
+    const sigma = m[i] * m[j] * s[k];
+    twiceMean += (1 - m[k]) * kappa[k];
+    Em += m[k] * product;
+    Es += sigma * product;
+    Ew += sigma * product * kappa[k];
+  }
+  return [8 - twiceMean, 16 - 4 * twiceMean + Em + Es, 4 * Es - Ew];
+}
+
+const discTerms = ([a, b, c]) => [a * a * b * b, -4 * b ** 3, -4 * a ** 3 * c, -27 * c * c, 18 * a * b * c];
+const discriminant = c => discTerms(c).reduce((x, y) => x + y, 0);
+
+// Roots of z^2 + p z + q as [re, im] pairs, without loss of digits when q is small.
+function quadraticRoots(p, q) {
+  const d = p * p - 4 * q;
+  if (d < 0) return [[-p / 2, Math.sqrt(-d) / 2], [-p / 2, -Math.sqrt(-d) / 2]];
+  const large = -(p + (p >= 0 ? 1 : -1) * Math.sqrt(d)) / 2;
+  return [[large, 0], [large ? q / large : 0, 0]];
+}
+
+// Roots of z^3 + a z^2 + b z + c: one real root by bracketing, then a quadratic.
+function cubicRoots([a, b, c]) {
+  const f = z => ((z + a) * z + b) * z + c;
+  const inflection = -a / 3, bound = 1 + Math.max(Math.abs(a), Math.abs(b), Math.abs(c));
+  // Bracketing on the side of the inflection point that isolates a simple root.
+  let lo, hi;
+  if (f(inflection) > 0) { lo = -bound; hi = inflection; } else { lo = inflection; hi = bound; }
+  for (let n = 0; n < 200 && hi - lo > 1e-16 * bound; n++) {
+    const mid = (lo + hi) / 2;
+    if (f(mid) > 0) hi = mid; else lo = mid;
+  }
+  const z = (lo + hi) / 2;
+  return [[z, 0], ...quadraticRoots(a + z, b + z * (a + z))];
+}
+
+// sign with a tolerance: 1, 0 (equality) or -1
+const sign = (x, tolerance) => x > tolerance ? 1 : x < -tolerance ? -1 : 0;
+
+/* The verdict for masses m (sum 1), sides r and stiffnesses kappa.
+   Returns status 'stable' | 'edge' | 'unstable', the roots, and the list of tests. */
+function analyse(m, r, kappa) {
+  const s = sin2Angles(r);
+  const equal = Math.abs(kappa[0] - kappa[1]) + Math.abs(kappa[1] - kappa[2]) < 1e-12;
+  let tests, roots;
+  if (m[2] === 0) {
+    // Massless particle, Corollary 4: P2(z) = z^2 + p z + q, and the binary's own root.
+    const p = 4 - (m[1] * kappa[0] + m[0] * kappa[1]);
+    const q = m[0] * m[1] * kappa[0] * kappa[1] * s[2];
+    roots = [[kappa[2] - 4, 0], ...quadraticRoots(p, q)];
+    tests = [
+      ["Primaries keep their orbit: 4 − κ₃", 4 - kappa[2], 1e-12],
+      ["Particle: 4 − κₚ", p, 1e-12], ["Particle: Qₚ", q, 1e-15],
+      ["Particle: (4 − κₚ)² − 4Qₚ", p * p - 4 * q, 1e-12]];
+  } else if (equal) {
+    // Corollary 3: the cubic factors, and the factored form avoids rounding for tiny masses.
+    const p = 4 - kappa[0];
+    const W = m[1] * m[2] * s[0] + m[2] * m[0] * s[1] + m[0] * m[1] * s[2], q = kappa[0] ** 2 * W;
+    roots = [[-p, 0], ...quadraticRoots(p, q)];
+    const root = p * p - 4 * q;
+    tests = [["c₂", 2 * p, 1e-12], ["c₁", p * p + q, 1e-12], ["c₀", p * q, 1e-16],
+             ["Discriminant", q * q * root, q * q * 1e-12]];
+  } else {
+    const c = cubic(m, r, kappa);
+    roots = cubicRoots(c);
+    const scale = discTerms(c).reduce((x, y) => x + Math.abs(y), 0);
+    tests = [["c₂", c[0], 1e-12], ["c₁", c[1], 1e-12], ["c₀", c[2], 1e-14],
+             ["Discriminant", discriminant(c), 1e-13 * scale]];
+  }
+  tests = tests.map(([name, value, tolerance]) => ({name, value, sign: sign(value, tolerance)}));
+  const springs = m[2] === 0 ? kappa[0] === 0 && kappa[1] === 0 && kappa[2] < 4 : kappa.every(k => k === 0);
+  const worst = Math.min(...tests.map(t => t.sign));
+  const status = springs || worst > 0 ? "stable" : worst === 0 ? "edge" : "unstable";
+  if (status === "edge") roots = roots.map(([re, im]) => [re, Math.abs(im) < 1e-5 ? 0 : im]);  // rounding of a double root
+  // Growth rate: largest real part of sqrt(z).
+  let rate = 0, fastest = null;
+  if (status === "unstable") for (const [re, im] of roots) {
+    const real = Math.sqrt(Math.max(0, (Math.hypot(re, im) + re) / 2));
+    if (real > rate) { rate = real; fastest = [real, im ? im / (2 * real) : 0]; }
+  }
+  // Slowest oscillation and slowest beat between two of them, to decide how long to watch.
+  const frequencies = roots.map(z => Math.sqrt(Math.hypot(...z))).filter(x => x > 1e-9).sort((a, b) => a - b);
+  const beats = frequencies.slice(1).map((x, i) => x - frequencies[i]).filter(x => x > 0.02);
+  return {status, roots, tests, springs, rate, fastest, slowest: frequencies[0] || 1, beat: Math.min(1, ...beats)};
+}
+
+/* ================================================================== */
+/* 2. Pair laws                                                       */
+/* ================================================================== */
+
+/* Every law in the paper has the force per unit distance
+       psi(r) = A r^-p + B r^-q.
+   Newton: A = 1, p = 3. A spring: p = 0. Oblate term: q = 5. Lennard-Jones: p = 8, q = 14. */
+const psi = (L, r) => L.A * r ** -L.p + (L.B ? L.B * r ** -L.q : 0);
+const stiffness = (L, r) => {
+  if (!L.B) return L.p;
+  const first = L.A * r ** -L.p, second = L.B * r ** -L.q;
+  return (L.p * first + L.q * second) / (first + second);
+};
+const term = (A, p, r) => p === 2 ? -A * Math.log(r) : A * r ** (2 - p) / (p - 2);
+const forceFunction = (L, r) => term(L.A, L.p, r) + (L.B ? term(L.B, L.q, r) : 0);
+
+function bisect(f, lo, hi) {  // root of f with f(lo) and f(hi) of opposite sign
+  const up = f(hi) > 0;
+  for (let n = 0; n < 100; n++) { const mid = (lo + hi) / 2; if ((f(mid) > 0) === up) hi = mid; else lo = mid; }
+  return (lo + hi) / 2;
+}
+
+/* psi = A r^-p - A r^-q with 0 < p < q has one maximum. For a level in (0,1) of that
+   maximum each side can be short (d1) or long (d2). Branches: E equilateral, I isosceles
+   with body 1 at the apex; index 1 for short legs, 2 for long legs. */
+function twoDistances(p, q, branch, level) {
+  const L = {A: 1, p, B: -1, q}, peak = (q / p) ** (1 / (q - p)), target = level * psi(L, peak);
+  const g = r => psi(L, r) - target;
+  const d1 = bisect(g, 1, peak);
+  let far = peak * 2; while (g(far) > 0) far *= 2;
+  const d2 = bisect(g, peak, far);
+  const r = {E1: [d1, d1, d1], E2: [d2, d2, d2], I1: [d2, d1, d1], I2: [d1, d2, d2]}[branch];
+  return {r, laws: [L, L, L]};
+}
+
+const slider = (key, label, min, max, value, options = {}) => ({key, label, min, max, value, ...options});
+const BRANCHES = [["E1", "Equilateral, short sides"], ["E2", "Equilateral, long sides"],
+                  ["I1", "Isosceles, short legs"], ["I2", "Isosceles, long legs"]];
+const branchChoice = value => ({key: "branch", label: "Which of the possible triangles?", choices: BRANCHES, value});
+const levelSlider = value => slider("level", "Force per unit distance, as a fraction of its maximum", 0.02, 0.9999, value,
+  {tip: "Close to 1 the short and the long distance merge."});
+
+// Each law: name, controls, and build(parameters, masses) -> {r, laws}.
+const LAWS = {
+  newton: {name: "Newtonian gravity", note: "The same inverse-square law for every pair. The triangle is equilateral whatever the masses.", controls: [],
+    build: () => ({r: [1, 1, 1], laws: Array(3).fill({A: 1, p: 3})})},
+  power: {name: "Power law: force ∝ 1/rⁿ", note: "n = 2 is gravity and n = −1 a spring. A force that falls as 1/r³ or faster is always unstable.",
+    controls: [slider("n", "Exponent n of the force", -1, 4, 2)],
+    build: P => ({r: [1, 1, 1], laws: Array(3).fill({A: 1, p: P.n + 1})})},
+  radiation: {name: "Gravity and light pressure on body 3", note: "Light from a star cancels part of its pull on a dust grain. The pull stays inverse-square but gets weaker, so the grain comes closer to that star.",
+    controls: [slider("b1", "Part of body 1's pull cancelled by its light", 0, 0.99, 0.2), slider("b2", "Part of body 2's pull cancelled by its light", 0, 0.99, 0)],
+    build: P => { const a = [1 - P.b2, 1 - P.b1, 1]; return {r: a.map(Math.cbrt), laws: a.map(A => ({A, p: 3}))}; }},
+  oblate: {name: "Gravity with one oblate body", note: "A flattened body (η > 0) pulls slightly harder than a sphere at close range. An elongated one (η < 0) pulls less.",
+    controls: [{key: "body", label: "Which body is not a sphere?", choices: [["0", "Body 1"], ["1", "Body 2"], ["2", "Body 3"]], value: "0"},
+      slider("eta", "Oblateness η", -0.57, 0.66, 0.01, {tip: "η = 2C/r², with C = J₂R²/2 of the body and r its distance to the other two."})],
+    build: P => { const b = +P.body, v = 1.5 * P.eta, r = [1, 1, 1]; r[b] = (1 + v) ** (-1 / 3);
+      return {r, laws: r.map((_, k) => k === b ? {A: 1, p: 3} : {A: 1, p: 3, B: v, q: 5})}; }},
+  manev: {name: "Manev law, same for all pairs", note: "Potential 1/r + 1/r², an old model of relativistic corrections. The correction matters more in a small triangle.",
+    controls: [slider("d", "Side of the triangle", 0.1, 1000, 12, {log: true})],
+    build: P => ({r: [P.d, P.d, P.d], laws: Array(3).fill({A: 1, p: 3, B: 2, q: 4})})},
+  manevMass: {name: "Manev law, stronger for heavier pairs", note: "The coefficient of 1/r² grows with the mass of the pair, so unequal masses give unequal sides.",
+    controls: [slider("d", "Side of the equal-mass triangle with the same rotation", 1, 1000, 12, {log: true})],
+    build: (P, m) => { const target = (1 + 2 / P.d) * P.d ** -3;
+      const laws = m.map(x => ({A: 1, p: 3, B: 3 * (1 - x), q: 4}));
+      return {r: laws.map(L => bisect(r => psi(L, r) - target, P.d / 3, 3 * P.d)), laws}; }},
+  schwarzschild: {name: "Schwarzschild-type law", note: "Potential 1/r + 1/r³. Below the side √3 = 1.732 no masses give a stable triangle.",
+    controls: [slider("d", "Side of the triangle", 0.3, 1000, 5, {log: true})],
+    build: P => ({r: [P.d, P.d, P.d], laws: Array(3).fill({A: 1, p: 3, B: 3, q: 5})})},
+  repulsive: {name: "Gravity with short-range repulsion", note: "Potential 1/r − 1/rᵇ. Each side can have two different lengths, so several triangles are possible.",
+    controls: [{key: "b", label: "Exponent b of the repulsive term", choices: [["2", "b = 2"], ["3", "b = 3"]], value: "2"}, branchChoice("I1"), levelSlider(0.6)],
+    // Scaled so that both coefficients of psi equal one: this changes only the unit of length.
+    build: P => twoDistances(3, +P.b + 2, P.branch, P.level)},
+  lj: {name: "Lennard-Jones (molecules)", note: "Attraction at large distance and strong repulsion at short distance, as between neutral atoms.",
+    controls: [branchChoice("E1"), levelSlider(0.97)],
+    build: P => twoDistances(8, 14, P.branch, P.level)},
+};
+
+const SHAPE_FORCES = [["newton", "Inverse-square forces of different strength"], ["power", "Forces ∝ 1/rⁿ of different strength"],
+                      ["free", "Two-term forces with the stiffness I choose"]];
+const SHAPE = {
+  sides: [slider("r1", "Side r₁, between bodies 2 and 3", 0.2, 3, 1), slider("r2", "Side r₂, between bodies 1 and 3", 0.2, 3, 1.2),
+          slider("r3", "Side r₃, between bodies 1 and 2", 0.2, 3, 0.9)],
+  force: {key: "force", label: "Kind of force", choices: SHAPE_FORCES, value: "newton"},
+  power: [slider("n", "Exponent n of the force", -1, 4, 2)],
+  free: [1, 2, 3].map(k => slider("k" + k, `Stiffness κ${"₁₂₃"[k - 1]} of side r${"₁₂₃"[k - 1]}`, -6, 6, 3,
+    {tip: "3 for gravity, 0 for a spring, negative when the force per unit distance grows with distance."})),
+  // Any triangle is an equilibrium of suitable forces: each strength is chosen so that psi(r_k) = 1.
+  build(P) {
+    const r = [P.r1, P.r2, P.r3];
+    const laws = r.map((x, k) => {
+      if (P.force === "free") {  // Eq. (6): shares t and 1 - t of the terms 1/r and 1/r^3
+        const t = (5 - P["k" + (k + 1)]) / 2;
+        return {A: t * x ** 3, p: 3, B: (1 - t) * x ** 5, q: 5};
+      }
+      const p = P.force === "power" ? P.n + 1 : 3;
+      return {A: x ** p, p};
+    });
+    return {r, laws};
+  },
+};
+
+/* From the settings to the complete system in internal units (longest side 1, omega = 1). */
+function buildSystem(settings) {
+  const total = settings.masses.reduce((a, b) => a + b, 0), m = settings.masses.map(x => x / total);
+  if (!(total > 0) || !(m[0] > 0) || !(m[1] > 0)) return {error: "Bodies 1 and 2 need a positive mass."};
+  const {r, laws} = settings.mode === "law" ? LAWS[settings.law].build(settings.params, m) : SHAPE.build(settings.params);
+  if (!r.every(x => x > 0 && isFinite(x)) || !sin2Angles(r))
+    return {error: "These distances cannot form a triangle: the longest is at least the sum of the other two.", m, r};
+  const kappa = laws.map((L, k) => stiffness(L, r[k]));
+  const unit = Math.max(...r), level = psi(laws[0], r[0]);
+  // The same laws with lengths in units of the longest side and psi = 1 at equilibrium.
+  const scaled = laws.map(L => ({A: L.A * unit ** -L.p / level, p: L.p, B: L.B ? L.B * unit ** -L.q / level : 0, q: L.q}));
+  return {m, r: r.map(x => x / unit), rawSides: r, laws: scaled, rawLaws: laws, kappa, ...analyse(m, r.map(x => x / unit), kappa)};
+}
+
+/* ================================================================== */
+/* 3. Motion                                                          */
+/* ================================================================== */
+
+const PAIRS = [[1, 2], [2, 0], [0, 1]];  // side k joins the other two bodies
+
+// Vertices as in Fig. 1 (1 on top, 2 left, 3 right), with the center of mass at the origin.
+function vertices(r, m) {
+  const x = (r[0] ** 2 + r[2] ** 2 - r[1] ** 2) / (2 * r[0]);
+  const P = [x, Math.sqrt(Math.max(0, r[2] ** 2 - x * x)), 0, 0, r[0], 0];
+  return centered(P, m);
+}
+function centered(P, m) {
+  const c = [0, 1].map(a => m[0] * P[a] + m[1] * P[2 + a] + m[2] * P[4 + a]);
+  return P.map((x, i) => x - c[i % 2]);
+}
+
+// Time derivative of the state y = (six positions, six velocities), in the inertial frame.
+function derivative(sys, y, out) {
+  for (let i = 0; i < 6; i++) { out[i] = y[6 + i]; out[6 + i] = 0; }
+  for (let k = 0; k < 3; k++) {
+    const [i, j] = PAIRS[k], dx = y[2 * i] - y[2 * j], dy = y[2 * i + 1] - y[2 * j + 1];
+    const f = psi(sys.laws[k], Math.hypot(dx, dy));
+    out[6 + 2 * i] -= sys.m[j] * f * dx; out[7 + 2 * i] -= sys.m[j] * f * dy;
+    out[6 + 2 * j] += sys.m[i] * f * dx; out[7 + 2 * j] += sys.m[i] * f * dy;
+  }
+  return out;
+}
+
+const sidesOf = y => PAIRS.map(([i, j]) => Math.hypot(y[2 * i] - y[2 * j], y[2 * i + 1] - y[2 * j + 1]));
+function energy(sys, y) {
+  let E = 0; const r = sidesOf(y);
+  for (let i = 0; i < 3; i++) E += sys.m[i] * (y[6 + 2 * i] ** 2 + y[7 + 2 * i] ** 2) / 2;
+  for (let k = 0; k < 3; k++) E -= sys.m[PAIRS[k][0]] * sys.m[PAIRS[k][1]] * forceFunction(sys.laws[k], r[k]);
+  return E;
+}
+function angularMomentum(m, y) {
+  let L = 0; for (let i = 0; i < 3; i++) L += m[i] * (y[2 * i] * y[7 + 2 * i] - y[2 * i + 1] * y[6 + 2 * i]); return L;
+}
+
+/* Adaptive Runge-Kutta method of Dormand and Prince, orders 5 and 4. */
+const DP = {
+  a: [[], [1 / 5], [3 / 40, 9 / 40], [44 / 45, -56 / 15, 32 / 9],
+      [19372 / 6561, -25360 / 2187, 64448 / 6561, -212 / 729],
+      [9017 / 3168, -355 / 33, 46732 / 5247, 49 / 176, -5103 / 18656],
+      [35 / 384, 0, 500 / 1113, 125 / 192, -2187 / 6784, 11 / 84]],
+  e: [71 / 57600, 0, -71 / 16695, 71 / 1920, -17253 / 339200, 22 / 525, -1 / 40]};
+class Integrator {
+  constructor(sys, y) {
+    this.sys = sys; this.y = y; this.t = 0; this.h = 0.01; this.steps = 0;
+    this.k = Array.from({length: 7}, () => new Float64Array(12)); this.trial = new Float64Array(12);
+    derivative(sys, y, this.k[0]);
+  }
+  step(limit) {  // one accepted step, not beyond t = limit; false if the step size collapses
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const last = this.t + this.h >= limit, h = last ? limit - this.t : this.h;
+      for (let s = 1; s < 7; s++) {
+        for (let i = 0; i < 12; i++) {
+          let sum = 0; for (let j = 0; j < s; j++) sum += DP.a[s][j] * this.k[j][i];
+          this.trial[i] = this.y[i] + h * sum;
+        }
+        derivative(this.sys, this.trial, this.k[s]);
+      }
+      let error = 0;
+      for (let i = 0; i < 12; i++) {
+        let e = 0; for (let j = 0; j < 7; j++) e += DP.e[j] * this.k[j][i];
+        error = Math.max(error, Math.abs(h * e) / (1e-13 + 1e-11 * Math.max(1e-2, Math.abs(this.y[i]))));
+      }
+      const factor = isFinite(error) ? Math.min(4, Math.max(0.2, 0.9 * (error + 1e-12) ** -0.2)) : 0.2;
+      if (error <= 1) {
+        this.t = last ? limit : this.t + h; this.y = Float64Array.from(this.trial); this.steps++;
+        [this.k[0], this.k[6]] = [this.k[6], this.k[0]];
+        if (!last || factor < 1) this.h = h * factor;
+        return true;
+      }
+      this.h = h * factor;
+      if (this.h < 1e-9) return false;
+    }
+    return false;
+  }
+}
+
+/* Displacement of the fastest-growing mode: null vector of nu^2 - 2 nu J - B, with B the
+   linearized force plus the centrifugal term (complex elimination and inverse iteration). */
+function growingMode(sys, x) {
+  const [a, b] = sys.fastest, N = 6, m = sys.m;
+  const B = Array.from({length: N}, () => new Array(N).fill(0));
+  for (let i = 0; i < N; i++) B[i][i] = 1;
+  for (let k = 0; k < 3; k++) {
+    const [i, j] = PAIRS[k], u = [x[2 * i] - x[2 * j], x[2 * i + 1] - x[2 * j + 1]].map(c => c / sys.r[k]);
+    for (let p = 0; p < 2; p++) for (let q = 0; q < 2; q++) {
+      const h = sys.kappa[k] * u[p] * u[q] - (p === q ? 1 : 0);
+      B[2 * i + p][2 * i + q] += m[j] * h; B[2 * i + p][2 * j + q] -= m[j] * h;
+      B[2 * j + p][2 * j + q] += m[i] * h; B[2 * j + p][2 * i + q] -= m[i] * h;
+    }
+  }
+  const nr = a * (1 + 1e-9) + 1e-12, ni = b, z = [nr * nr - ni * ni, 2 * nr * ni];
+  const matrix = B.map((row, i) => row.map((v, j) => {
+    const J = i % 2 === 0 && j === i + 1 ? 1 : i % 2 === 1 && j === i - 1 ? -1 : 0;
+    return [(i === j ? z[0] : 0) - 2 * nr * J - v, (i === j ? z[1] : 0) - 2 * ni * J];
+  }));
+  let v = [[1, 0], [.3, .2], [-.5, .4], [.8, -.1], [.2, .7], [-.6, .5]];
+  for (let n = 0; n < 4; n++) {
+    v = solveComplex(matrix, v);
+    const size = Math.sqrt(v.reduce((s, c) => s + c[0] ** 2 + c[1] ** 2, 0));
+    v = v.map(c => [c[0] / size, c[1] / size]);
+  }
+  const dx = v.map(c => c[0]), dv = v.map(c => nr * c[0] - ni * c[1]);  // rotating-frame velocity
+  return {dx, dv};
+}
+function solveComplex(matrix, rhs) {
+  const A = matrix.map((row, i) => [...row.map(c => [...c]), [...rhs[i]]]), n = A.length;
+  const mul = (p, q) => [p[0] * q[0] - p[1] * q[1], p[0] * q[1] + p[1] * q[0]];
+  const div = (p, q) => { const d = q[0] ** 2 + q[1] ** 2; return [(p[0] * q[0] + p[1] * q[1]) / d, (p[1] * q[0] - p[0] * q[1]) / d]; };
+  for (let c = 0; c < n; c++) {
+    let best = c; for (let i = c; i < n; i++) if (Math.hypot(...A[i][c]) > Math.hypot(...A[best][c])) best = i;
+    [A[c], A[best]] = [A[best], A[c]];
+    if (Math.hypot(...A[c][c]) < 1e-300) A[c][c] = [1e-300, 0];
+    for (let i = 0; i < n; i++) if (i !== c) {
+      const f = div(A[i][c], A[c][c]);
+      for (let j = c; j <= n; j++) { const p = mul(f, A[c][j]); A[i][j] = [A[i][j][0] - p[0], A[i][j][1] - p[1]]; }
+    }
+  }
+  return A.map((row, i) => div(row[n], row[i]));
+}
+
+function randomNumbers(seed) {  // small reproducible generator (mulberry32)
+  return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+
+/* Nudged initial state. The size is relative to the longest side. A random nudge moves the
+   bodies and keeps the total momentum at zero and the angular momentum unchanged, so that the
+   triangle does not simply drift away or turn at another rate. */
+function initialState(sys, size, direction, seed) {
+  const x0 = vertices(sys.r, sys.m), y = new Float64Array(12);
+  const spin = (x, rate) => { for (let i = 0; i < 3; i++) { y[6 + 2 * i] = -rate * x[2 * i + 1]; y[7 + 2 * i] = rate * x[2 * i]; } };
+  if (direction === "mode" && sys.fastest) {
+    const {dx, dv} = growingMode(sys, x0), top = Math.max(...dx.map(Math.abs));
+    const x = x0.map((v, i) => v + size * dx[i] / top);
+    y.set(x); spin(x, 1);
+    for (let i = 0; i < 6; i++) y[6 + i] += size * dv[i] / top;
+  } else {
+    const random = randomNumbers(seed), d = [];
+    for (let i = 0; i < 3; i++) { const a = 2 * Math.PI * random(), s = 0.6 + 0.4 * random(); d.push(size * s * Math.cos(a), size * s * Math.sin(a)); }
+    const x = centered(x0.map((v, i) => v + d[i]), sys.m);
+    const inertia = p => p.reduce((s, v, i) => s + sys.m[i >> 1] * v * v, 0);
+    y.set(x); spin(x, inertia(x0) / inertia(x));
+  }
+  return {x0, y};
+}
+
+/* ================================================================== */
+/* 4. Examples                                                        */
+/* ================================================================== */
+
+const uNewton = (1 - Math.sqrt(23 / 27)) / 2, uLight = (1 - Math.sqrt(8 / 9)) / 2;
+const equalPair = f => { const q = 2 * f / (1 + Math.sqrt(1 - 3 * f)); return [1 - q, q / 2, q / 2]; };  // m2 = m3 with given f
+const law = (name, params, masses, nudge, text, section, extra = {}) => ({mode: "law", law: name, params, masses, nudge, text, section, ...extra});
+const shape = (params, masses, nudge, text, section, extra = {}) => ({mode: "shape", params, masses, nudge, text, section, ...extra});
+const saturn = 37931206.234;  // GM in km^3/s^2, Jacobson (2022), Table 4
+
+const EXAMPLES = {
+  "Newtonian gravity": {
+    hektor: ["Sun, Jupiter and the Trojan asteroid Hektor", law("newton", {}, [1.989e30, 1.898e27, 7.91e18], 0.003,
+      "The Sun holds 99.9% of the mass, far inside the stable region. Hektor swings slowly around its corner, about once in 12 to 13 turns. Masses from Burgos-García et al. (2020).", "5.2.4")],
+    equal: ["Three equal masses", law("newton", {}, [1, 1, 1], 1e-4, "No body dominates, so the triangle is unstable. It falls apart after about two turns.", "3.2")],
+    below: ["Just below the Newtonian limit", law("newton", {}, equalPair(0.97 / 27), 0.003, "27f = 0.97. The two slower oscillations have almost the same frequency, so the motion swells and shrinks but stays bounded.", "3.1")],
+    limit: ["Exactly at the Newtonian limit", law("newton", {}, equalPair(1 / 27), 1e-3, "27f = 1. Two frequencies coincide and the nudge grows in proportion to the time, not exponentially.", "3.1")],
+    above: ["Just above the Newtonian limit", law("newton", {}, equalPair(1.1 / 27), 1e-3, "27f = 1.1. A small excess of mass is enough: each oscillation is a little larger than the one before.", "3.1")],
+    particle: ["Massless particle at the limit 0.03852", law("newton", {}, [1 - uNewton, uNewton, 0], 1e-3, "For a particle that pulls on nothing, body 2 may hold at most this fraction of the mass.", "1")],
+  },
+  "Saturn and its moons": {
+    helene: ["Saturn, Dione and a small companion", law("oblate", {body: "0", eta: 0.016290615 * (60330 / 377700) ** 2}, [saturn, 73.11607, 0], 1e-4,
+      "Saturn's flattening is included. The companion swings around its corner once in about 280 turns. Helene, a real companion of Dione, does so in about 768 days, or 281 turns. Data: Jacobson (2022), Tables 4, 6 and 12.", "5.2.4")],
+    telesto: ["Saturn, Tethys and a small companion", law("oblate", {body: "0", eta: 0.016290615 * (60330 / 295000) ** 2}, [saturn, 41.21353, 0], 1e-4,
+      "Tethys has two such companions, Telesto and Calypso. Tethys is so light that Saturn's flattening does not make them unstable. Data: Jacobson (2022), Tables 4, 6 and 12.", "5.2.4")],
+  },
+  "Light pressure": {
+    rightAngle: ["Right angle at the particle, u = 0.033", law("radiation", {b1: 1 - 2 ** -1.5, b2: 1 - 2 ** -1.5}, [0.967, 0.033, 0], 1e-3,
+      "Without light this mass fraction is stable. Light from both stars opens the angle at the particle to 90°, the least favorable one, and the particle is lost.", "5.1")],
+    lightLimit: ["Right angle at the limit 0.02860", law("radiation", {b1: 1 - 2 ** -1.5, b2: 1 - 2 ** -1.5}, [1 - uLight, uLight, 0], 1e-3,
+      "Below this mass fraction light pressure cannot destroy the stability, whatever the angle.", "5.1")],
+    flat: ["Light that stabilizes a heavy binary", law("radiation", {b1: 1 - (0.5 / Math.sin(Math.PI * 87.5 / 180)) ** 3, b2: 1 - (0.5 / Math.sin(Math.PI * 87.5 / 180)) ** 3}, [0.7, 0.3, 0], 1e-4,
+      "Body 2 holds 30% of the mass, far too much without light. With the particle almost between the stars (angle 175°) the triangle is stable.", "5.1")],
+  },
+  "Oblate and elongated bodies": {
+    spheres: ["Mass fraction 0.037, spherical bodies", law("oblate", {body: "0", eta: 0}, [0.963, 0.037, 0], 0.001, "Stable, but close to the limit. Compare with the next example.", "5.2.1")],
+    flattened: ["Mass fraction 0.037, body 1 oblate", law("oblate", {body: "0", eta: 0.01}, [0.963, 0.037, 0], 0.001, "The same masses with an oblateness of 0.01 in the larger body: the particle becomes unstable.", "5.2.1")],
+    slow: ["Slow resonance: a tiny mass destroys stability", law("oblate", {body: "1", eta: 2 * 0.20268823618810886}, [0.98, 0.02, 1e-4], 1e-4,
+      "Bodies 1 and 2 pulsate at the frequency of the slow oscillation of body 3. As a massless particle body 3 would be stable. Its small mass makes the triangle unstable.", "5.2.3")],
+    fast: ["Fast resonance: a tiny mass is harmless", law("oblate", {body: "1", eta: 2 * 0.03241541433340854}, [0.98, 0.02, 1e-4], 1e-3,
+      "The same masses, but the binary now pulsates with the fast oscillation of body 3. The triangle stays stable.", "5.2.3")],
+    prolate: ["Elongated body: an energy minimum", law("oblate", {body: "0", eta: -38 / 81}, [1, 10, 10], 0.003,
+      "Two of the stiffnesses are negative, and any change of shape in the plane costs energy. A push out of the plane, which this page does not include, would still grow.", "5.2.2")],
+  },
+  "Manev and Schwarzschild-type laws": {
+    manevStable: ["Manev, masses 0.98, 0.015, 0.005", law("manevMass", {d: 12}, [0.98, 0.015, 0.005], 0.002, "The three sides are different: 11.419, 12.250 and 12.258.", "5.4")],
+    manevUnstable: ["Manev, masses 0.90, 0.07, 0.03", law("manevMass", {d: 12}, [0.90, 0.07, 0.03], 1e-3, "With more mass in the two lighter bodies the oscillation grows.", "5.4")],
+    schwarzschildLimit: ["Schwarzschild type at the smallest size, √3", law("schwarzschild", {d: Math.sqrt(3)}, [0.998, 0.001, 0.001], 1e-3,
+      "At this size and below, no masses are stable, even with one very dominant body. Increase the side to recover stability.", "5.3")],
+  },
+  "Attraction and repulsion": {
+    ljE1: ["Lennard-Jones, short equilateral triangle", law("lj", {branch: "E1", level: 0.97}, [1, 1, 1], 0.003, "Equal masses can be stable here: all three stiffnesses are negative and the energy has a minimum.", "E")],
+    ljE2: ["Lennard-Jones, long equilateral triangle", law("lj", {branch: "E2", level: 0.99}, [1, 1, 1], 0.001, "Stable only close to the maximum of the force. Lower the slider below 0.976 and it becomes unstable.", "E")],
+    ljI2: ["Lennard-Jones, isosceles with long legs", law("lj", {branch: "I2", level: 0.97}, [1, 1, 1], 0.001, "Stable only between 0.9557 and 0.9826 on the force slider.", "E")],
+    ljI1: ["Lennard-Jones, isosceles with short legs", law("lj", {branch: "I1", level: 0.9}, [1, 1, 1], 1e-3, "For equal masses this triangle is never stable. The nudge grows until the sides have changed by several percent, and then the attraction and the repulsion turn the motion back.", "E")],
+    ljLightApex: ["Lennard-Jones, short legs and a light apex", law("lj", {branch: "I1", level: 0.99}, [0.1, 0.45, 0.45], 0.001, "The same kind of triangle becomes stable when the body at the apex is light.", "C")],
+    repulsive: ["Gravity with repulsion, short legs", law("repulsive", {b: "2", branch: "I1", level: 0.6}, [1, 1, 1], 0.002, "Here the short-leg triangle is the stable one, for force levels between 0.514 and 0.687.", "5.5")],
+  },
+  "Limiting cases": {
+    springs: ["Three springs (κ = 0)", law("power", {n: -1}, [1, 1, 1], 0.03, "A force proportional to the distance. Every nudge gives a bounded oscillation for all masses, although c₀ = 0.", "3.1")],
+    kappa2: ["Equal masses at κ = 2", law("power", {n: 1}, [1, 1, 1], 1e-3, "A force proportional to 1/r is the exact limit for three equal masses. If it falls off more slowly they are stable.", "3.2")],
+    kappa4: ["Force ∝ 1/r³ (κ = 4)", law("power", {n: 3}, [0.98, 0.01, 0.01], 1e-3, "A force that falls off this fast leaves no stable triangle, even with a dominant body.", "3.1")],
+    flatTriangle: ["Almost flat triangle, equal masses", shape({r1: 1, r2: 1, r3: 1.97, force: "newton"}, [1, 1, 1], 2e-4,
+      "Inverse-square forces with tuned strengths. Equal masses become stable when the triangle is nearly flat.", "3.2")],
+    middle: ["Negative energy in the middle mode", shape({r1: 0.889338, r2: 2.351757, r3: 2.051473, force: "free", k1: 2.581535, k2: 4.813455, k3: 4.068739}, [0.023145, 1, 0.004617], 3e-4,
+      "A stable triangle found by numerical search. The oscillation that lowers the energy is the middle one and not the slowest, as it is in the Newtonian case.", "C")],
+  },
+};
+
+/* ================================================================== */
+/* 5. Page                                                            */
+/* ================================================================== */
+
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const subscript = k => "₁₂₃"[k];
+const format = (x, digits = 4) => {
+  if (x === 0) return "0";
+  const text = Math.abs(x) >= 1e-3 && Math.abs(x) < 1e5 ? String(+x.toPrecision(digits)) : x.toExponential(Math.max(0, digits - 2)).replace("e+", "e");
+  return text.replace(/-/g, "−");
+};
+const parse = text => Number(String(text).trim().replace(/−/g, "-").replace(",", "."));
+
+const settings = {mode: "law", law: "newton", params: {}, masses: [1, 1e-3, 0], nudge: 1e-3, direction: "random", seed: 7};
+const memory = {law: {}, shape: {}};  // parameters of each law, kept when switching
+let sys = null, run = null, playing = true, view = "rot", speed = 1, mapRange = 1, mapOrigin = [0, 0];
+
+/* ----- controls ----- */
+function addSlider(parent, spec, value, onChange) {
+  const row = document.createElement("div"); row.className = "row";
+  const id = "c_" + spec.key, lo = spec.log ? Math.log(spec.min) : spec.min, hi = spec.log ? Math.log(spec.max) : spec.max;
+  row.innerHTML = `<label for="${id}">${spec.dot || ""}${spec.label}</label><input type="range" id="${id}" min="0" max="1000" step="1"><input type="text" inputmode="decimal" aria-label="${spec.label}, value">`;
+  if (spec.tip) row.title = spec.tip;
+  const [range, box] = row.querySelectorAll("input");
+  const place = v => { range.value = 1000 * ((spec.log ? Math.log(Math.max(v, spec.min)) : v) - lo) / (hi - lo); };
+  const show = v => { place(v); box.value = String(+v.toPrecision(4)); box.title = String(v); };
+  range.addEventListener("input", () => { let v = lo + (hi - lo) * range.value / 1000; v = +(spec.log ? Math.exp(v) : v).toPrecision(4); box.value = v; onChange(v); });
+  box.addEventListener("change", () => { const v = parse(box.value); if (isFinite(v) && v >= spec.min && v <= spec.max) { place(v); onChange(v); box.title = ""; }
+    else { box.value = ""; box.placeholder = "invalid"; box.title = `Enter a number between ${spec.min} and ${spec.max}`; } });
+  show(value); parent.append(row); row.show = show; return row;
+}
+function addChoice(parent, spec, value, onChange) {
+  const row = document.createElement("div"); row.style.margin = "8px 0";
+  row.innerHTML = `<label for="c_${spec.key}" style="font-size:.9rem">${spec.label}</label><select id="c_${spec.key}">${spec.choices.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>`;
+  const select = row.querySelector("select"); select.value = value;
+  select.addEventListener("change", () => onChange(select.value)); parent.append(row);
+}
+const changed = () => { $("preset").value = ""; $("presetText").textContent = "Your own choice."; refresh(); };
+
+function drawControls() {
+  const box = $("shapeControls"), P = settings.params; box.textContent = "";
+  $("modeLaw").setAttribute("aria-pressed", settings.mode === "law"); $("modeShape").setAttribute("aria-pressed", settings.mode === "shape");
+  const add = spec => {
+    if (P[spec.key] === undefined) P[spec.key] = spec.value;
+    if (spec.choices) addChoice(box, spec, P[spec.key], v => { P[spec.key] = v; if (spec.key === "force") drawControls(); changed(); });
+    else addSlider(box, spec, P[spec.key], v => { P[spec.key] = v; changed(); });
+  };
+  if (settings.mode === "law") {
+    addChoice(box, {key: "law", label: "Force law", choices: Object.entries(LAWS).map(([k, L]) => [k, L.name])}, settings.law,
+      v => { memory.law[settings.law] = settings.params; settings.law = v; settings.params = memory.law[v] || {}; drawControls(); changed(); });
+    LAWS[settings.law].controls.forEach(add);
+    $("modeText").textContent = LAWS[settings.law].note;
+  } else {
+    SHAPE.sides.forEach(add); add(SHAPE.force);
+    if (P.force !== "newton") SHAPE[P.force].forEach(add);
+    $("modeText").textContent = "Set the sides or drag the bodies in the picture. The strength of each force is adjusted to your triangle.";
+  }
+}
+function drawMasses() {
+  const box = $("massControls"); box.textContent = "";
+  settings.masses.forEach((value, i) => {
+    if (i === 2 && value === 0) return;
+    // Large values such as kilograms are shown as they are; the slider covers twelve decades below the largest mass.
+    const top = Math.max(...settings.masses);
+    addSlider(box, {key: "m" + i, label: `Mass of body ${i + 1}`, dot: `<span class="dot" style="background:var(--b${i + 1})"></span>`, min: top * 1e-12, max: top, log: true}, Math.max(value, top * 1e-12),
+      v => { settings.masses[i] = v; changed(); });
+  });
+  $("massless").checked = settings.masses[2] === 0;
+}
+
+function loadExample(id, autoplay = true) {
+  for (const group of Object.values(EXAMPLES)) if (group[id]) {
+    const [, E] = group[id];
+    Object.assign(settings, {mode: E.mode, law: E.law || settings.law, params: {...E.params}, nudge: E.nudge, direction: E.direction || "random", seed: 7});
+    const top = Math.max(...E.masses); settings.masses = E.masses.map(m => m / top);
+    $("preset").value = id;
+    $("presetText").textContent = `${E.text} (${/^\d/.test(E.section) ? "Sect." : "Appendix"} ${E.section} of the paper.)`;
+    $("direction").value = settings.direction;
+    drawControls(); drawMasses(); nudgeRow.show(settings.nudge); playing = autoplay; refresh(true); return true;
+  }
+  return false;
+}
+
+/* ----- texts ----- */
+const turns = x => format(x / (2 * Math.PI), 3);
+function describe() {
+  const card = $("verdict");
+  if (sys.error) {
+    card.className = "card"; $("verdictTitle").textContent = "No such triangle"; $("verdictText").textContent = sys.error;
+    for (const id of ["tests", "modes", "stiff"]) $(id).textContent = "";
+    $("shapeInfo").textContent = ""; $("massInfo").textContent = ""; return;
+  }
+  card.className = "card " + sys.status;
+  $("verdictTitle").textContent = {stable: "Linearly stable", edge: "On the boundary", unstable: "Unstable"}[sys.status];
+  const positive = sys.kappa.filter(k => k > 0).length, zero = sys.kappa.some(k => k === 0), massless = sys.m[2] === 0;
+  let text;
+  if (sys.status === "stable") {
+    text = "Small nudges make the triangle oscillate. ";
+    if (!massless && !zero) text += positive <= 1 ? "Any change of shape costs energy, which holds the triangle together." : "The energy does not hold it together. The rotation does.";
+    if (massless) {
+      const near = Math.min(...sys.roots.slice(1).map(z => Math.abs(z[0] - sys.roots[0][0])));
+      if (near < 1e-3) text += "Careful: the two heavy bodies pulsate at a frequency of the particle, so even a tiny mass of body 3 can change this answer.";
+    }
+  } else if (sys.status === "edge") text = "Nothing grows exponentially, but some nudges grow slowly, usually in proportion to the time.";
+  else {
+    const oscillates = sys.fastest[1] !== 0;
+    text = `A small nudge doubles every ${turns(Math.LN2 / sys.rate)} turns${oscillates ? " while it oscillates" : ", without oscillating"}.`;
+  }
+  $("verdictText").textContent = text;
+  $("tests").innerHTML = `<tr><th colspan="2" class="hint">Stable if all are positive${sys.springs ? ", or if the forces are springs" : ""}</th></tr>` +
+    sys.tests.map(t => `<tr><td class="${["bad", "eq", "ok"][t.sign + 1]}">${["✗", "=", "✓"][t.sign + 1]} <span style="color:var(--ink)">${t.name}</span></td><td>${t.sign === 0 ? "0" : format(t.value)}</td></tr>`).join("");
+  $("modes").innerHTML = sys.roots.map(([re, im], i) => {
+    let what;
+    if (im !== 0) what = "oscillation that grows or decays";
+    else if (Math.abs(re) < 1e-12) what = "zero frequency";
+    else what = re < 0 ? `oscillation, period ${turns(2 * Math.PI / Math.sqrt(-re))} turns` : `growth ×2.7 every ${turns(1 / Math.sqrt(re))} turns`;
+    return `<tr><td>z${subscript(i)} = ${format(re)}${im ? (im > 0 ? " + " : " − ") + format(Math.abs(im)) + "i" : ""}</td><td>${what}</td></tr>`;
+  }).join("");
+  $("stiff").innerHTML = sys.kappa.map((k, i) => `<tr><td>κ${subscript(i)}, side r${subscript(i)}</td><td>${format(k)}</td></tr>`).join("");
+  let info = `Sides r₁ : r₂ : r₃ = ${sys.rawSides.map(x => format(x)).join(" : ")}.`;
+  if (settings.mode === "shape") {
+    // Strength of each force relative to the strongest, compared at the same distance 1.
+    if (settings.params.force === "free") info += ` Forces A/r² + B/r⁴ with (A, B) = ${sys.rawLaws.map(L => `(${format(L.A, 3)}, ${format(L.B, 3)})`).join(", ")} for the sides 1, 2, 3.`;
+    else { const top = Math.max(...sys.rawLaws.map(L => L.A)); info += ` Relative strengths of the forces: ${sys.rawLaws.map(L => format(L.A / top, 3)).join(" : ")}.`; }
+  }
+  $("shapeInfo").textContent = info;
+  const f = sys.m[0] * sys.m[1] + sys.m[0] * sys.m[2] + sys.m[1] * sys.m[2];
+  $("massInfo").textContent = `Mass fractions ${sys.m.map(x => format(x)).join(", ")}. 27f = ${format(27 * f)} (Newtonian limit: 1).`;
+}
+
+/* ----- simulation ----- */
+function restart() {
+  if (sys.error) { run = null; return; }
+  const {x0, y} = initialState(sys, settings.nudge, settings.direction, settings.seed);
+  const r0 = sys.r;
+  run = {x0, I: new Integrator(sys, y), r0, E0: energy(sys, y), L0: angularMomentum(sys.m, y), trail: [], every: 1, count: 0, history: [], top: 0, ended: ""};
+  // Time worth watching: several slow oscillations, or the growth up to a large change.
+  const span = sys.status === "unstable" ? 1.4 * Math.log(0.5 / settings.nudge) / sys.rate : sys.status === "edge" ? 60 * Math.PI : 2 * Math.PI * Math.max(4 / sys.slowest, 3 / sys.beat);
+  run.span = Math.max(12 * Math.PI, span);
+  record();
+}
+function record() {
+  const y = run.I.y, r = sidesOf(y);
+  const change = Math.max(...r.map((x, k) => Math.abs(x / run.r0[k] - 1)));
+  run.change = change; run.top = Math.max(run.top, change);
+  if (run.count++ % run.every === 0) {
+    run.trail.push(Array.from(y.subarray(0, 6))); run.history.push([run.I.t, change]);
+    if (run.trail.length > 6000) { run.trail = run.trail.filter((_, i) => i % 2 === 0); run.history = run.history.filter((_, i) => i % 2 === 0); run.every *= 2; }
+  }
+  if (r.some((x, k) => x < 0.03 * run.r0[k])) run.ended = "Two bodies came very close to each other. The triangle is gone, and the calculation stops here.";
+  else if (Math.max(...r) > 6) run.ended = "One body has escaped. The triangle is gone, and the calculation stops here.";
+}
+function advance(time, budget = 12) {  // integrate by `time`, spending at most `budget` milliseconds
+  const goal = run.I.t + time, start = performance.now();
+  while (run.I.t < goal && !run.ended) {
+    if (!run.I.step(goal)) { run.ended = "The motion became too violent to follow. The calculation stops here."; break; }
+    record();
+    if (run.I.steps % 16 === 0 && performance.now() - start > budget) break;
+  }
+}
+
+function setSpeed(value) { speed = value; $("speed").value = 100 * Math.log(value / 0.05) / Math.log(4000); $("speedText").textContent = `${format(value, 2)} turns/s`; }
+function refresh(exampleLoaded = false) {
+  sys = buildSystem(settings); describe(); restart();
+  if (run) setSpeed(Math.min(100, Math.max(0.2, run.span / (2 * Math.PI) / 25)));
+  if (exampleLoaded && sys.m) zoomMap(Math.max(...sys.m) > 0.88);
+  scheduleMap(); drawSpectrum(); drawAll();
+}
+
+/* ----- drawing ----- */
+function prepare(canvas) {
+  const ratio = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio); }
+  const c = canvas.getContext("2d"); c.setTransform(ratio, 0, 0, ratio, 0, 0); c.clearRect(0, 0, w, h);
+  c.font = "12px system-ui, sans-serif"; c.lineJoin = "round"; return [c, w, h];
+}
+// Angle that turns the current positions back onto the original triangle (mass-weighted best fit).
+function turnAngle(q) {
+  let s = 0, c = 0; const x = run.x0;
+  for (let i = 0; i < 3; i++) { s += sys.m[i] * (x[2 * i] * q[2 * i + 1] - x[2 * i + 1] * q[2 * i]); c += sys.m[i] * (x[2 * i] * q[2 * i] + x[2 * i + 1] * q[2 * i + 1]); }
+  return Math.atan2(s, c);
+}
+let geometry = null;  // screen transformation of the stage, used by the dragging code
+function drawStage() {
+  const [c, w, h] = prepare($("stage"));
+  if (!run) { c.fillStyle = css("--soft"); c.textAlign = "center"; c.fillText("These distances do not form a triangle.", w / 2, h / 2); c.textAlign = "left"; return; }
+  const colors = ["--b1", "--b2", "--b3"].map(css), y = run.I.y, rotating = view === "rot";
+  if (drag) {  // while a body is dragged, keep the picture fixed under the pointer
+    const P = [0, 1, 2].map(i => [w / 2 + (drag.x[2 * i] - drag.center[0]) * drag.scale, h / 2 - (drag.x[2 * i + 1] - drag.center[1]) * drag.scale]);
+    c.strokeStyle = css("--ink"); c.lineWidth = 1.5; c.beginPath(); P.forEach(p => c.lineTo(...p)); c.closePath(); c.stroke();
+    P.forEach((p, i) => { c.fillStyle = colors[i]; c.beginPath(); c.arc(...p, 5 + 13 * Math.cbrt(sys.m[i]), 0, 7); c.fill(); });
+    return;
+  }
+  const frame = q => { if (!rotating) return q; const a = -turnAngle(q), co = Math.cos(a), si = Math.sin(a), o = [];
+    for (let i = 0; i < 3; i++) o.push(co * q[2 * i] - si * q[2 * i + 1], si * q[2 * i] + co * q[2 * i + 1]); return o; };
+  // Center on the triangle in the rotating view and on the center of mass otherwise.
+  const x0 = run.x0, xs = [x0[0], x0[2], x0[4]], ys = [x0[1], x0[3], x0[5]];
+  const center = rotating ? [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] : [0, 0];
+  const now = frame(y);
+  let reach = rotating ? 0.72 : 1.12 * Math.max(...[0, 1, 2].map(i => Math.hypot(x0[2 * i], x0[2 * i + 1])));
+  for (let i = 0; i < 3; i++) reach = Math.max(reach, 1.1 * Math.abs(now[2 * i + 1] - center[1]), 1.1 * Math.abs(now[2 * i] - center[0]) * h / w);
+  run.reach = Math.max(run.reach && run.reachView === view ? run.reach : 0, reach); run.reachView = view;
+  const scale = (h / 2 - 14) / run.reach, X = v => w / 2 + (v - center[0]) * scale, Y = v => h / 2 - (v - center[1]) * scale;
+  geometry = {center, scale, w, h};
+  // Original triangle.
+  if (rotating) { c.strokeStyle = css("--soft"); c.setLineDash([5, 5]); c.lineWidth = 1; c.beginPath(); [0, 1, 2].forEach(i => c.lineTo(X(x0[2 * i]), Y(x0[2 * i + 1]))); c.closePath(); c.stroke(); c.setLineDash([]); }
+  // Trails: everything in the rotating view, the recent part otherwise.
+  const trail = rotating ? run.trail : run.trail.slice(-500), stride = Math.max(1, Math.floor(trail.length / 2500));
+  const path = []; for (let n = 0; n < trail.length; n += stride) path.push(frame(trail[n])); path.push(now);
+  c.lineWidth = 1.1; c.globalAlpha = 0.65;
+  for (let i = 0; i < 3; i++) { c.strokeStyle = colors[i]; c.beginPath(); path.forEach(p => c.lineTo(X(p[2 * i]), Y(p[2 * i + 1]))); c.stroke(); }
+  c.globalAlpha = 1;
+  // Triangle and bodies now.
+  c.strokeStyle = css("--ink"); c.lineWidth = 1.5; c.beginPath(); [0, 1, 2].forEach(i => c.lineTo(X(now[2 * i]), Y(now[2 * i + 1]))); c.closePath(); c.stroke();
+  const mean = [0, 1].map(a => (now[a] + now[2 + a] + now[4 + a]) / 3);
+  for (let i = 0; i < 3; i++) {
+    const px = X(now[2 * i]), py = Y(now[2 * i + 1]), size = 5 + 13 * Math.cbrt(sys.m[i]);
+    c.fillStyle = colors[i]; c.beginPath(); c.arc(px, py, size, 0, 7); c.fill();
+    const dx = now[2 * i] - mean[0], dy = now[2 * i + 1] - mean[1], d = Math.hypot(dx, dy) || 1;
+    c.fillStyle = css("--ink"); c.textAlign = "center"; c.textBaseline = "middle"; c.font = "bold 13px system-ui, sans-serif";
+    c.fillText(i + 1, px + dx / d * (size + 11), py - dy / d * (size + 11));
+  }
+  c.font = "12px system-ui, sans-serif"; c.textAlign = "left"; c.textBaseline = "alphabetic"; c.fillStyle = css("--soft");
+  c.fillText(rotating ? "dashed: triangle before the nudge" : "the whole triangle turns counterclockwise", 8, h - 8);
+}
+
+function drawPlot() {
+  const [c, w, h] = prepare($("plot")); if (!run) return;
+  const L = 58, R = w - 10, T = 10, B = h - 30, tMax = Math.max(run.span, run.I.t) / (2 * Math.PI);
+  const lowest = Math.floor(Math.log10(settings.nudge) - 1), highest = Math.max(0, Math.ceil(Math.log10(run.top)));
+  const X = t => L + (R - L) * t / (2 * Math.PI) / tMax, Y = v => B - (B - T) * (Math.log10(Math.max(v, 10 ** lowest)) - lowest) / (highest - lowest);
+  c.strokeStyle = css("--line"); c.fillStyle = css("--soft"); c.lineWidth = 1; c.textAlign = "right"; c.textBaseline = "middle";
+  for (let e = lowest; e <= highest; e++) { const y = Y(10 ** e); c.beginPath(); c.moveTo(L, y); c.lineTo(R, y); c.stroke(); if (highest - lowest < 7 || (e - highest) % 2 === 0) c.fillText(`${e >= -6 ? (100 * 10 ** e).toFixed(Math.max(0, -e - 2)) : (100 * 10 ** e).toExponential(0).replace("-", "−")}%`, L - 5, y); }
+  const raw = tMax / 5, unit = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].find(s => s * unit >= raw) * unit;
+  c.textAlign = "center"; c.textBaseline = "top";
+  for (let t = 0; t <= tMax * 1.0001; t += step) c.fillText(+t.toPrecision(6), X(2 * Math.PI * t), B + 4);
+  c.textAlign = "right"; c.fillText("turns of the triangle", R, B + 17);
+  c.save(); c.beginPath(); c.rect(L, T, R - L, B - T); c.clip();
+  if (sys.status === "unstable" && run.history.length) {  // slope predicted by the theory, from the initial change
+    const a = run.history[0][1], end = 2 * Math.PI * tMax;
+    c.strokeStyle = css("--unstable"); c.setLineDash([6, 5]); c.lineWidth = 1.5; c.beginPath(); c.moveTo(X(0), Y(a));
+    const stop = Math.min(end, Math.log(10 ** (highest + 1) / a) / sys.rate); c.lineTo(X(stop), B - (B - T) * ((Math.log(a) + sys.rate * stop) / Math.LN10 - lowest) / (highest - lowest)); c.stroke(); c.setLineDash([]);
+  }
+  c.strokeStyle = css("--ink"); c.lineWidth = 1.3; c.beginPath();
+  // Largest value in each pixel column, so that fast oscillations do not fill the plot.
+  let column = -1, top = 0; for (const [t, v] of run.history) { const x = Math.floor(X(t)); if (x !== column) { if (column >= 0) c.lineTo(column, Y(top)); column = x; top = v; } else top = Math.max(top, v); }
+  if (column >= 0) c.lineTo(column, Y(top)); c.stroke(); c.restore();
+}
+
+function drawSpectrum() {
+  const [c, w, h] = prepare($("spectrum")); if (sys.error) return;
+  // lambda = +- sqrt(z)
+  const dots = sys.roots.flatMap(([re, im]) => { const m = Math.hypot(re, im), a = Math.sqrt(Math.max(0, (m + re) / 2)), b = Math.sqrt(Math.max(0, (m - re) / 2)) * (im < 0 ? -1 : 1); return [[a, b], [-a, -b]]; });
+  const reach = 1.2 * Math.max(1, ...dots.map(d => Math.abs(d[1])), ...dots.map(d => Math.abs(d[0]) * 0.6)), scale = (h / 2 - 8) / reach, X = v => w / 2 + v * scale, Y = v => h / 2 - v * scale;
+  c.fillStyle = css("--unstable"); c.globalAlpha = 0.09; c.fillRect(w / 2, 0, w / 2, h); c.globalAlpha = 1;
+  c.strokeStyle = css("--soft"); c.lineWidth = 1; c.beginPath(); c.moveTo(w / 2, 0); c.lineTo(w / 2, h); c.moveTo(0, h / 2); c.lineTo(w, h / 2); c.stroke();
+  c.fillStyle = css("--soft"); c.textAlign = "right"; c.fillText("growth →", w - 6, h / 2 - 6); c.textAlign = "left"; c.fillText("oscillation", w / 2 + 6, 12); c.fillText("← decay", 6, h / 2 - 6);
+  c.fillText("1", w / 2 + 6, Y(1) + 4); c.beginPath(); c.moveTo(w / 2 - 4, Y(1)); c.lineTo(w / 2 + 4, Y(1)); c.stroke();
+  for (const [a, b] of dots) { c.fillStyle = css(a > 1e-7 && sys.status === "unstable" ? "--unstable" : "--stable"); c.beginPath(); c.arc(X(a), Y(b), 5, 0, 7); c.fill(); }
+}
+
+/* Map of the verdict in the plane (m2, m3), as in Figs. 2 and 4 of the paper. */
+function zoomMap(close) {  // the whole mass triangle, or a window of width 0.06 around the chosen masses
+  mapRange = close ? 0.06 : 1;
+  mapOrigin = close && sys.m ? [1, 2].map(k => +Math.min(1 - mapRange, Math.max(0, sys.m[k] - mapRange / 2)).toFixed(3)) : [0, 0];
+}
+let mapPending = false, mapImage = null;
+function scheduleMap() { if (!mapPending) { mapPending = true; setTimeout(() => { mapPending = false; computeMap(); drawMap(); }, 30); } }
+function statusAt(m2, m3) {
+  const m = [1 - m2 - m3, m2, m3], dependsOnMass = settings.mode === "law" && settings.law === "manevMass";
+  if (!dependsOnMass) return sys.error ? null : analyse(m, sys.r, sys.kappa).status;
+  const S = buildSystem({...settings, masses: m}); return S.error ? null : S.status;
+}
+function computeMap() {
+  const n = 110; mapImage = document.createElement("canvas"); mapImage.width = mapImage.height = n;
+  const c = mapImage.getContext("2d");
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const m2 = mapOrigin[0] + mapRange * (i + 0.5) / n, m3 = mapOrigin[1] + mapRange * (j + 0.5) / n; if (m2 + m3 >= 1) continue;
+    const s = statusAt(m2, m3); if (!s) continue;
+    c.fillStyle = css(s === "stable" ? "--stable" : s === "edge" ? "--edge" : "--unstable"); c.fillRect(i, n - 1 - j, 1, 1);
+  }
+}
+const mapBox = (w, h) => { const side = Math.min(w - 60, h - 38); return {left: 48, top: 6, side}; };
+function drawMap() {
+  const [c, w, h] = prepare($("map")), {left, top, side} = mapBox(w, h);
+  $("zoomFull").setAttribute("aria-pressed", mapRange === 1); $("zoomCorner").setAttribute("aria-pressed", mapRange !== 1);
+  if (mapImage) { c.globalAlpha = 0.45; c.imageSmoothingEnabled = false; c.drawImage(mapImage, left, top, side, side); c.globalAlpha = 1; }
+  c.strokeStyle = css("--soft"); c.lineWidth = 1; c.beginPath(); c.moveTo(left, top); c.lineTo(left, top + side); c.lineTo(left + side, top + side); if (mapRange === 1) c.closePath(); c.stroke();
+  c.fillStyle = css("--soft"); c.textAlign = "center"; c.textBaseline = "top"; [0, 0.5, 1].forEach(t => c.fillText(+(mapOrigin[0] + t * mapRange).toPrecision(3), left + t * side, top + side + 4));
+  c.fillText("mass fraction of body 2", left + side / 2, top + side + 17);
+  c.textAlign = "right"; c.textBaseline = "middle"; [0, 0.5, 1].forEach(t => c.fillText(+(mapOrigin[1] + t * mapRange).toPrecision(3), left - 5, top + side - t * side + (t === 1 ? 5 : 0)));
+  c.save(); c.translate(11, top + side / 2); c.rotate(-Math.PI / 2); c.textAlign = "center"; c.fillText("mass fraction of body 3", 0, 0); c.restore();
+  if (sys.m) { const x = left + side * (sys.m[1] - mapOrigin[0]) / mapRange, y = top + side * (1 - (sys.m[2] - mapOrigin[1]) / mapRange);
+    if (x >= left - 1 && x <= left + side + 1 && y >= top - 1 && y <= top + side + 1) { c.fillStyle = css("--card"); c.strokeStyle = css("--ink"); c.lineWidth = 2; c.beginPath(); c.arc(x, y, 5.5, 0, 7); c.fill(); c.stroke(); } }
+}
+
+function drawAll() {
+  drawStage(); drawPlot();
+  $("play").textContent = playing ? "Pause" : "Play"; $("viewRot").setAttribute("aria-pressed", view === "rot"); $("viewIn").setAttribute("aria-pressed", view === "in");
+  if (!run) { $("live").textContent = ""; $("plotText").textContent = ""; return; }
+  const t = run.I.t / (2 * Math.PI), percent = x => `${format(100 * x, 2)}%`;
+  $("live").textContent = run.ended ? `After ${format(t, 3)} turns: ${run.ended}`
+    : `After ${format(t, 3)} turns the sides differ from their original lengths by ${percent(run.change)}. Largest difference so far: ${percent(run.top)}.`;
+  const drift = Math.abs(energy(sys, run.I.y) / run.E0 - 1), driftL = Math.abs(angularMomentum(sys.m, run.I.y) / run.L0 - 1);
+  $("plotText").textContent = `${sys.status === "unstable" ? "Dashed: slope of the growth predicted by the theory. " : ""}Each horizontal line is a factor of 10. Accuracy of the calculation: energy conserved to ${drift < 1e-15 ? "1e−15" : drift.toExponential(0).replace("-", "−")}, angular momentum to ${driftL < 1e-15 ? "1e−15" : driftL.toExponential(0).replace("-", "−")}.`;
+}
+
+let lastFrame = 0;
+function animate(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
+  if (playing && run && !run.ended && !drag) { advance(dt * speed * 2 * Math.PI); drawAll(); }
+  requestAnimationFrame(animate);
+}
+
+/* ----- dragging the bodies in "Pick a triangle" ----- */
+let drag = null;
+const stage = $("stage");
+const pointer = e => { const b = stage.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+stage.addEventListener("pointerdown", e => {
+  if (settings.mode !== "shape" || !run || view !== "rot") return;
+  const [px, py] = pointer(e), {center, scale, w, h} = geometry, x = run.x0;
+  const hit = [0, 1, 2].find(i => Math.hypot(px - (w / 2 + (x[2 * i] - center[0]) * scale), py - (h / 2 - (x[2 * i + 1] - center[1]) * scale)) < 26);
+  if (hit === undefined) return;
+  drag = {i: hit, x: [...x], center, scale, w, h, unit: Math.max(...sys.rawSides)}; stage.setPointerCapture(e.pointerId); e.preventDefault();
+});
+stage.addEventListener("pointermove", e => {
+  if (!drag) { stage.style.cursor = settings.mode === "shape" && view === "rot" ? "grab" : "default"; return; }
+  const [px, py] = pointer(e), x = [...drag.x];
+  x[2 * drag.i] = drag.center[0] + (px - drag.w / 2) / drag.scale; x[2 * drag.i + 1] = drag.center[1] - (py - drag.h / 2) / drag.scale;
+  const r = sidesOf(x).map(v => +(v * drag.unit).toPrecision(4));
+  if (r.every(v => v >= 0.2 && v <= 3) && sin2Angles(r)) { drag.x = x; [settings.params.r1, settings.params.r2, settings.params.r3] = r; drawControls(); changed(); }
+});
+for (const type of ["pointerup", "pointercancel"]) stage.addEventListener(type, () => { if (drag) { drag = null; drawAll(); } });
+
+/* ----- wiring ----- */
+for (const [group, items] of Object.entries(EXAMPLES)) {
+  const g = document.createElement("optgroup"); g.label = group;
+  for (const [id, [name]] of Object.entries(items)) g.append(new Option(name, id)); $("preset").append(g);
+}
+$("preset").prepend(new Option("(your own system)", ""));
+const nudgeRow = addSlider($("nudgeControls"), slider("nudge", "Size of the nudge, relative to the longest side", 1e-6, 0.1, 1e-3, {log: true}), settings.nudge, v => { settings.nudge = v; refresh(); });
+$("preset").addEventListener("change", e => { if (e.target.value) loadExample(e.target.value); });
+$("direction").addEventListener("change", e => { settings.direction = e.target.value; refresh(); });
+$("another").addEventListener("click", () => { settings.seed = (settings.seed * 31 + 17) % 100003; settings.direction = $("direction").value = "random"; refresh(); });
+$("massless").addEventListener("change", e => { settings.masses[2] = e.target.checked ? 0 : 1e-3 * Math.max(...settings.masses); drawMasses(); changed(); });
+$("modeLaw").addEventListener("click", () => switchMode("law")); $("modeShape").addEventListener("click", () => switchMode("shape"));
+function switchMode(mode) {
+  if (settings.mode === mode) return;
+  if (settings.mode === "law") memory.law[settings.law] = settings.params; else memory.shape = settings.params;
+  if (mode === "shape" && sys && !sys.error) {  // start from the triangle on the screen
+    memory.shape = {...memory.shape}; const top = Math.max(...sys.rawSides); sys.rawSides.forEach((x, k) => { memory.shape["r" + (k + 1)] = +(x / top).toPrecision(5); });
+  }
+  settings.mode = mode; settings.params = mode === "law" ? memory.law[settings.law] || {} : memory.shape; drawControls(); changed();
+}
+$("play").addEventListener("click", () => { if (run && run.ended) restart(), playing = true; else playing = !playing; drawAll(); });
+$("reset").addEventListener("click", () => { restart(); playing = true; drawAll(); });
+$("viewRot").addEventListener("click", () => { view = "rot"; drawAll(); }); $("viewIn").addEventListener("click", () => { view = "in"; drawAll(); });
+$("speed").addEventListener("input", e => { speed = 0.05 * 4000 ** (e.target.value / 100); $("speedText").textContent = `${format(speed, 2)} turns/s`; });
+$("zoomFull").addEventListener("click", () => { zoomMap(false); scheduleMap(); }); $("zoomCorner").addEventListener("click", () => { zoomMap(true); scheduleMap(); });
+$("map").addEventListener("click", e => {
+  const b = $("map").getBoundingClientRect(), {left, top, side} = mapBox(b.width, b.height);
+  const u = (e.clientX - b.left - left) / side, v = 1 - (e.clientY - b.top - top) / side;
+  const m2 = mapOrigin[0] + mapRange * u, m3 = mapOrigin[1] + mapRange * v;
+  if (u < 0 || u > 1 || v < 0 || v > 1 || m2 <= 0 || m2 + m3 >= 1) return;
+  settings.masses = [1 - m2 - m3, m2, m3].map(v => +v.toPrecision(4)); drawMasses(); changed();
+});
+for (const [button, dialog] of [["openHelp", "help"], ["openTheory", "theory"], ["openLimits", "limits"]]) $(button).addEventListener("click", () => $(dialog).showModal());
+window.addEventListener("resize", () => { drawAll(); drawSpectrum(); drawMap(); });
+window.addEventListener("hashchange", () => loadExample(location.hash.slice(1)));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { drawAll(); drawSpectrum(); scheduleMap(); });
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;  // respect the system setting
+if (!loadExample(location.hash.slice(1), !calm)) loadExample("hektor", !calm);
+requestAnimationFrame(t => { lastFrame = t; animate(t); });
+</script>
+</body>
+</html>
