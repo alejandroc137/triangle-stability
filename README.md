@@ -14,6 +14,8 @@ Companion material of the manuscript: a Python notebook that reproduces its numb
 
 ## The Interactive Application
 
+**[Open the interactive page](https://alejandroc137.github.io/triangle-stability/app/triangle_stability.html)**
+
 Open `app/triangle_stability.html` in a browser. It is a single file and needs neither installation nor network.
 
 1. Choose one of the examples, or build a system. **Pick a law** starts from the force and finds the triangle. **Pick a triangle** starts from the three distances and adjusts the strength of each force so that the triangle can rotate rigidly.
