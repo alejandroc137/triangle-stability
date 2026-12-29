@@ -25,7 +25,6 @@ You can also download `app/triangle_stability.html` and then open it. It is a si
 The examples cover the Sun, Jupiter and Hektor, two moons of Saturn with a small companion, light pressure, oblate and elongated bodies, the Manev, Schwarzschild-type and Lennard-Jones laws, and limiting cases. Each one names the section of the paper it belongs to. To link to an example, add its name to the address, for instance `triangle_stability.html#hektor`. The names are the keys of the list `EXAMPLES` in the file.
 
 The buttons at the top of the page explain how to use it, what stability means and what the calculation leaves out.
-
 ## The notebook
 
 ```
@@ -44,10 +43,10 @@ It runs in about ten seconds. `python routh_triangles.py` runs only the checks a
 | 4. A very light third body and its two resonances | Sect. 3.3, Corollary 4 |
 | 5. Energy minimum or rotation-stabilized saddle | Sect. 4, Appendix C, Fig. C.1 |
 | 6. Radiation pressure | Sect. 5.1 |
-| 7. Oblate bodies | Sect. 5.2, Fig. 2 |
+| 7. Oblate bodies | Sect. 5.2, Appendix G, Fig. 2 |
 | 8. One law for the three pairs | Sect. 5.3, Fig. 3 |
-| 9. The Manev law with mass-dependent coefficients | Sect. 5.4, Fig. 4 |
-| 10. Forces with two equilibrium distances | Sect. 5.5, Appendices D and E, Fig. E.1 |
+| 9. The Manev law with mass-dependent coefficients | Appendix F, Fig. F.1 |
+| 10. Forces with two equilibrium distances | Sect. 5.4, Appendices D and E, Fig. E.1 |
 | 11. All quoted numbers | `values.json` |
 
 ## Sources of the Solar System data
