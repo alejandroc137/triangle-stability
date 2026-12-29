@@ -581,7 +581,7 @@ const saturn = 37931206.234;  // GM in km^3/s^2, Jacobson (2022), Table 4
 const EXAMPLES = {
   "Newtonian gravity": {
     hektor: ["Sun, Jupiter and the Trojan asteroid Hektor", law("newton", {}, [1.989e30, 1.898e27, 7.91e18], 0.003,
-      "The Sun holds 99.9% of the mass, far inside the stable region. Hektor swings slowly around its corner, about once in 12 to 13 turns. Masses from Burgos-García et al. (2020).", "5.2.4")],
+      "The Sun holds 99.9% of the mass, far inside the stable region. Hektor swings slowly around its corner, about once in 12 to 13 turns. Masses from Burgos-García et al. (2020).", "5.2.3")],
     equal: ["Three equal masses", law("newton", {}, [1, 1, 1], 1e-4, "No body dominates, so the triangle is unstable. It falls apart after about two turns.", "3.2")],
     below: ["Just below the Newtonian limit", law("newton", {}, equalPair(0.97 / 27), 0.003, "27f = 0.97. The two slower oscillations have almost the same frequency, so the motion swells and shrinks but stays bounded.", "3.1")],
     limit: ["Exactly at the Newtonian limit", law("newton", {}, equalPair(1 / 27), 1e-3, "27f = 1. Two frequencies coincide and the nudge grows in proportion to the time, not exponentially.", "3.1")],
@@ -590,9 +590,9 @@ const EXAMPLES = {
   },
   "Saturn and its moons": {
     helene: ["Saturn, Dione and a small companion", law("oblate", {body: "0", eta: 0.016290615 * (60330 / 377700) ** 2}, [saturn, 73.11607, 0], 1e-4,
-      "Saturn's flattening is included. The companion swings around its corner once in about 280 turns. Helene, a real companion of Dione, does so in about 768 days, or 281 turns. Data: Jacobson (2022), Tables 4, 6 and 12.", "5.2.4")],
+      "Saturn's flattening is included. The companion swings around its corner once in about 280 turns. Helene, a real companion of Dione, does so in about 768 days, or 281 turns. Data: Jacobson (2022), Tables 4, 6 and 12.", "5.2.3")],
     telesto: ["Saturn, Tethys and a small companion", law("oblate", {body: "0", eta: 0.016290615 * (60330 / 295000) ** 2}, [saturn, 41.21353, 0], 1e-4,
-      "Tethys has two such companions, Telesto and Calypso. Tethys is so light that Saturn's flattening does not make them unstable. Data: Jacobson (2022), Tables 4, 6 and 12.", "5.2.4")],
+      "Tethys has two such companions, Telesto and Calypso. Tethys is so light that Saturn's flattening does not make them unstable. Data: Jacobson (2022), Tables 4, 6 and 12.", "5.2.3")],
   },
   "Light pressure": {
     rightAngle: ["Right angle at the particle, u = 0.033", law("radiation", {b1: 1 - 2 ** -1.5, b2: 1 - 2 ** -1.5}, [0.967, 0.033, 0], 1e-3,
@@ -606,15 +606,15 @@ const EXAMPLES = {
     spheres: ["Mass fraction 0.037, spherical bodies", law("oblate", {body: "0", eta: 0}, [0.963, 0.037, 0], 0.001, "Stable, but close to the limit. Compare with the next example.", "5.2.1")],
     flattened: ["Mass fraction 0.037, body 1 oblate", law("oblate", {body: "0", eta: 0.01}, [0.963, 0.037, 0], 0.001, "The same masses with an oblateness of 0.01 in the larger body: the particle becomes unstable.", "5.2.1")],
     slow: ["Slow resonance: a tiny mass destroys stability", law("oblate", {body: "1", eta: 2 * 0.20268823618810886}, [0.98, 0.02, 1e-4], 1e-4,
-      "Bodies 1 and 2 pulsate at the frequency of the slow oscillation of body 3. As a massless particle body 3 would be stable. Its small mass makes the triangle unstable.", "5.2.3")],
+      "Bodies 1 and 2 pulsate at the frequency of the slow oscillation of body 3. As a massless particle body 3 would be stable. Its small mass makes the triangle unstable.", "5.2.2")],
     fast: ["Fast resonance: a tiny mass is harmless", law("oblate", {body: "1", eta: 2 * 0.03241541433340854}, [0.98, 0.02, 1e-4], 1e-3,
-      "The same masses, but the binary now pulsates with the fast oscillation of body 3. The triangle stays stable.", "5.2.3")],
+      "The same masses, but the binary now pulsates with the fast oscillation of body 3. The triangle stays stable.", "5.2.2")],
     prolate: ["Elongated body: an energy minimum", law("oblate", {body: "0", eta: -38 / 81}, [1, 10, 10], 0.003,
-      "Two of the stiffnesses are negative, and any change of shape in the plane costs energy. A push out of the plane, which this page does not include, would still grow.", "5.2.2")],
+      "Two of the stiffnesses are negative, and any change of shape in the plane costs energy. A push out of the plane, which this page does not include, would still grow.", "G")],
   },
   "Manev and Schwarzschild-type laws": {
-    manevStable: ["Manev, masses 0.98, 0.015, 0.005", law("manevMass", {d: 12}, [0.98, 0.015, 0.005], 0.002, "The three sides are different: 11.419, 12.250 and 12.258.", "5.4")],
-    manevUnstable: ["Manev, masses 0.90, 0.07, 0.03", law("manevMass", {d: 12}, [0.90, 0.07, 0.03], 1e-3, "With more mass in the two lighter bodies the oscillation grows.", "5.4")],
+    manevStable: ["Manev, masses 0.98, 0.015, 0.005", law("manevMass", {d: 12}, [0.98, 0.015, 0.005], 0.002, "The three sides are different: 11.419, 12.250 and 12.258.", "F")],
+    manevUnstable: ["Manev, masses 0.90, 0.07, 0.03", law("manevMass", {d: 12}, [0.90, 0.07, 0.03], 1e-3, "With more mass in the two lighter bodies the oscillation grows.", "F")],
     schwarzschildLimit: ["Schwarzschild type at the smallest size, √3", law("schwarzschild", {d: Math.sqrt(3)}, [0.998, 0.001, 0.001], 1e-3,
       "At this size and below, no masses are stable, even with one very dominant body. Increase the side to recover stability.", "5.3")],
   },
@@ -624,7 +624,7 @@ const EXAMPLES = {
     ljI2: ["Lennard-Jones, isosceles with long legs", law("lj", {branch: "I2", level: 0.97}, [1, 1, 1], 0.001, "Stable only between 0.9557 and 0.9826 on the force slider.", "E")],
     ljI1: ["Lennard-Jones, isosceles with short legs", law("lj", {branch: "I1", level: 0.9}, [1, 1, 1], 1e-3, "For equal masses this triangle is never stable. The nudge grows until the sides have changed by several percent, and then the attraction and the repulsion turn the motion back.", "E")],
     ljLightApex: ["Lennard-Jones, short legs and a light apex", law("lj", {branch: "I1", level: 0.99}, [0.1, 0.45, 0.45], 0.001, "The same kind of triangle becomes stable when the body at the apex is light.", "C")],
-    repulsive: ["Gravity with repulsion, short legs", law("repulsive", {b: "2", branch: "I1", level: 0.6}, [1, 1, 1], 0.002, "Here the short-leg triangle is the stable one, for force levels between 0.514 and 0.687.", "5.5")],
+    repulsive: ["Gravity with repulsion, short legs", law("repulsive", {b: "2", branch: "I1", level: 0.6}, [1, 1, 1], 0.002, "Here the short-leg triangle is the stable one, for force levels between 0.514 and 0.687.", "E")],
   },
   "Limiting cases": {
     springs: ["Three springs (κ = 0)", law("power", {n: -1}, [1, 1, 1], 0.03, "A force proportional to the distance. Every nudge gives a bounded oscillation for all masses, although c₀ = 0.", "3.1")],
@@ -899,7 +899,7 @@ function drawSpectrum() {
   for (const [a, b] of dots) { c.fillStyle = css(a > 1e-7 && sys.status === "unstable" ? "--unstable" : "--stable"); c.beginPath(); c.arc(X(a), Y(b), 5, 0, 7); c.fill(); }
 }
 
-/* Map of the verdict in the plane (m2, m3), as in Figs. 2 and 4 of the paper. */
+/* Map of the verdict in the plane (m2, m3), as in Figs. 2 and F.1 of the paper. */
 function zoomMap(close) {  // the whole mass triangle, or a window of width 0.06 around the chosen masses
   mapRange = close ? 0.06 : 1;
   mapOrigin = close && sys.m ? [1, 2].map(k => +Math.min(1 - mapRange, Math.max(0, sys.m[k] - mapRange / 2)).toFixed(3)) : [0, 0];
