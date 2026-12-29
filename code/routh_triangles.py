@@ -58,11 +58,11 @@ def quote(where, name, value, printed):
 
 def print_quoted(*places):
     """Print computed and printed values, for the given sections or for the whole paper."""
-    print(f"{'where':<12} {'quantity':<58} {'computed':>16}  {'in the paper':>12}")
+    print(f"{'where':<16} {'quantity':<58} {'computed':>16}  {'in the paper':>12}")
     for name, row in QUOTED.items():
         if not places or row["where"] in places:
             mark = "" if row["agrees"] else "  MISMATCH"
-            print(f"{row['where']:<12} {name:<58} {row['computed']:>16.9g}  {row['printed']:>12}{mark}")
+            print(f"{row['where']:<16} {name:<58} {row['computed']:>16.9g}  {row['printed']:>12}{mark}")
 
 
 def print_results(results):
@@ -538,7 +538,7 @@ def resonant_pair(u, kappa1, kappa2, sin2, eps):
 
 
 def check_resonance_sample():
-    """Sect. 3.3, Corollary 4(iv). Random restricted problems, each tested at both resonances."""
+    """Corollary 4(iv) on random restricted problems, at both resonances (not quoted in the paper)."""
     rng = rng_from_seed(11)
     draws = retained = positive = slow_unstable = fast_stable = 0
     with localcontext() as context:
@@ -560,10 +560,16 @@ def check_resonance_sample():
                     slow_unstable += int(discriminant(*c) < 0)
                 else:
                     fast_stable += int(strict(*c))
-    quote("Sect. 3.3", "random draws with two positive stiffnesses", positive, "1772")
-    quote("Sect. 3.3", "slow resonances that are spectrally unstable", slow_unstable, "1772")
-    quote("Sect. 3.3", "fast resonances that are linearly stable", fast_stable, "1772")
-    return dict(draws=draws, retained=retained, positive=positive, mass_ratio=1e-7)
+    require(positive > 0 and slow_unstable == positive, "Every slow resonance is unstable")
+    require(fast_stable == positive, "Every fast resonance is linearly stable")
+    return dict(
+        draws=draws,
+        stable_restricted_problems=retained,
+        with_two_positive_stiffnesses=positive,
+        unstable_at_the_slow_resonance=slow_unstable,
+        stable_at_the_fast_resonance=fast_stable,
+        mass_ratio=1e-7,
+    )
 
 
 def check_energy():
@@ -714,7 +720,7 @@ def check_oblateness():
 
 
 def check_prolate():
-    """Sect. 5.2.2. Prolate bodies, an energy minimum, and motion out of the plane."""
+    """Appendix G. Prolate bodies, an energy minimum, and motion out of the plane."""
 
     def tangency(unknowns):
         v, u = unknowns
@@ -727,7 +733,7 @@ def check_prolate():
 
     solution = root(tangency, [-0.455, 0.32], tol=1e-11)
     require(solution.success and max(abs(solution.fun)) < 1e-9, "Tangency of the discriminant")
-    quote("Sect. 5.2.2", "upper end v_c of stability for all masses", solution.x[0], "-0.454629")
+    quote("Appendix G", "upper end v_c of stability for all masses", solution.x[0], "-0.454629")
     # Landmarks of the family: kappa_legs = 0, 2 and 4, and the collinear limit.
     for v, stiffness in ((-3 / 5, 0), (-1 / 3, 2), (1, 4)):
         require(abs(one_oblate_body(v)[1][1] - stiffness) < 1e-14, "Prolate landmark")
@@ -762,12 +768,12 @@ def polynomial_bounds(expression, x, low, high):
 
 
 def check_oblate_resonances():
-    """Sect. 5.2.3. The slow and the fast resonance at the same primary masses, exactly.
+    """Sect. 5.2.2. The slow and the fast resonance at the same primary masses, exactly.
 
     Units G = m1 + m2 = r_3 = 1, with m2 = 1/50 and only body 2 oblate. Every quantity is a
     polynomial in x = r_2, and the resonances are roots of a sextic.
     """
-    where = "Sect. 5.2.3"
+    where = "Sect. 5.2.2"
     x, eps = sp.symbols("r_2 epsilon")
     u = sp.Rational(1, 50)
     kappa1 = 5 - 2 * x**3
@@ -821,8 +827,8 @@ def check_oblate_resonances():
             quote(where, "growth rate / sqrt(m3)", growth, "3.585")
         else:
             require(0 < 0.49 - 10 * C2, "Polar radius of the disjoint spheroids")
-    quote("Sect. 5.2.4", "slow resonance C_2, five decimals", results["slow C_2"], "0.20269")
-    quote("Sect. 5.2.4", "fast resonance C_2, five decimals", results["fast C_2"], "0.03242")
+    quote("Sect. 5.2.3", "slow resonance C_2, five decimals", results["slow C_2"], "0.20269")
+    quote("Sect. 5.2.3", "fast resonance C_2, five decimals", results["fast C_2"], "0.03242")
     # Direct check with the 12 x 12 matrix at the rounded value of C_2.
     r2 = (1 + 3 * 0.20268824) ** (-1 / 3)
     k = 5 - 2 * r2**3
@@ -835,8 +841,8 @@ def check_oblate_resonances():
 
 
 def check_solar_system():
-    """Sect. 5.2.4. Oblateness in the Solar System examples (lengths in km, masses in kg)."""
-    where = "Sect. 5.2.4"
+    """Sect. 5.2.3. Oblateness in the Solar System examples (lengths in km, masses in kg)."""
+    where = "Sect. 5.2.3"
     results = {}
     # Saturn's J2 and reference radius, and the satellite orbits: Jacobson (2022), Tables 6, 12.
     for name, distance, printed in (("Tethys", 295000, "6.8e-4"), ("Dione", 377700, "4.2e-4")):
@@ -876,8 +882,8 @@ def check_common_laws():
 
 
 def check_manev():
-    """Sect. 5.4 and Fig. 4. Manev law with mass-dependent coefficients."""
-    where = "Sect. 5.4"
+    """Appendix F and Fig. F.1. Manev law with mass-dependent coefficients."""
+    where = "Appendix F"
     results = {}
     for masses in (np.array([0.98, 0.015, 0.005]), np.array([0.90, 0.07, 0.03])):
         sides, k = manev_triangle(masses, 12)
@@ -957,7 +963,7 @@ def sign_pattern(expression, x, left):
 
 
 def check_two_distances():
-    """Sect. 5.5 and Appendix E. Stable intervals of the isosceles branches, equal masses."""
+    """Sect. 5.4 and Appendix E. Stable intervals of the isosceles branches, equal masses."""
     x = sp.Symbol("x")
     unit = (sp.Integer(1),) * 3
     half = sp.Rational(1, 2)  # I1 is collinear at d1/d2 = 1/2
@@ -970,7 +976,7 @@ def check_two_distances():
         require(signs == [-1], "c0 on the long-leg branch")
         for end, position, text in zip(("lower", "upper"), (0.5, zeros[0]), printed):
             name = f"1/r - 1/r^{b}: {end} end of stability, psi/psi_max"
-            quote("Sect. 5.5", name, force_ratio(position, *law), text)
+            quote("Appendix E", name, force_ratio(position, *law), text)
     # Lennard-Jones: I1 is never stable. On I2 all four inequalities matter.
     _, signs = sign_pattern(cubic_sin2(unit, *isosceles_branch(x, *LJ, "I1"))[2], x, half)
     require(signs == [-1], "Lennard-Jones I1")
@@ -1005,7 +1011,7 @@ def check_two_distances():
 
 def check_fold_fractions(draws=2_000_000):
     """Appendix E. Fraction of all mass triples for which each isosceles branch is stable."""
-    where = "Appendix E"
+    where = "Appendix E, fold"
     u = sp.Symbol("u")
     limit = float(sp.Integral(1 - (1 + u * (1 - u)) ** -2, (u, 0, 1)).evalf())
     quote(where, "stable fraction in the limit of the fold", limit, "0.25567")
@@ -1245,7 +1251,7 @@ def figure_common_law():
 
 
 def figure_manev():
-    """Fig. 4. Manev law: common coefficient against mass-dependent coefficients."""
+    """Fig. F.1. Manev law: common coefficient against mass-dependent coefficients."""
 
     def common(r0, h):
         return critical_q(h, manev_bound(r0))

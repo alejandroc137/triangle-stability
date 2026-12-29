@@ -6,24 +6,6 @@
       "printed": "0.03852",
       "agrees": true
     },
-    "random draws with two positive stiffnesses": {
-      "where": "Sect. 3.3",
-      "computed": 1772.0,
-      "printed": "1772",
-      "agrees": true
-    },
-    "slow resonances that are spectrally unstable": {
-      "where": "Sect. 3.3",
-      "computed": 1772.0,
-      "printed": "1772",
-      "agrees": true
-    },
-    "fast resonances that are linearly stable": {
-      "where": "Sect. 3.3",
-      "computed": 1772.0,
-      "printed": "1772",
-      "agrees": true
-    },
     "third eigenvalue at Omega = 0, panel (a)": {
       "where": "Fig. C.1",
       "computed": 2.932558899312695,
@@ -79,253 +61,253 @@
       "agrees": true
     },
     "upper end v_c of stability for all masses": {
-      "where": "Sect. 5.2.2",
+      "where": "Appendix G",
       "computed": -0.4546294456942588,
       "printed": "-0.454629",
       "agrees": true
     },
     "slow resonance r_2": {
-      "where": "Sect. 5.2.3",
+      "where": "Sect. 5.2.2",
       "computed": 0.8535562755714918,
       "printed": "0.85355628",
       "agrees": true
     },
     "slow resonance C_2": {
-      "where": "Sect. 5.2.3",
+      "where": "Sect. 5.2.2",
       "computed": 0.20268823618810886,
       "printed": "0.20268824",
       "agrees": true
     },
     "slow resonance z_r": {
-      "where": "Sect. 5.2.3",
+      "where": "Sect. 5.2.2",
       "computed": -0.24373104474482973,
       "printed": "-0.243731",
       "agrees": true
     },
     "slow resonance z_n": {
-      "where": "Sect. 5.2.3",
+      "where": "Sect. 5.2.2",
       "computed": -0.7411435761500669,
       "printed": "-0.741144",
       "agrees": true
     },
     "slow resonance p": {
-      "where": "Sect. 5.2.3",
+      "where": "Sect. 5.2.2",
       "computed": 6.231021099361385,
       "printed": "6.23102",
       "agrees": true
     },
     "slow resonance D'(0)": {
-      "where": "Sect. 5.2.3",
+      "where": "Sect. 5.2.2",
       "computed": -3.0673927035780357,
       "printed": "-3.06739",
       "agrees": true
     },
     "growth rate / sqrt(m3)": {
-      "where": "Sect. 5.2.3",
+      "where": "Sect. 5.2.2",
       "computed": 3.5845597924607615,
       "printed": "3.585",
       "agrees": true
     },
     "fast resonance r_2": {
-      "where": "Sect. 5.2.3",
+      "where": "Sect. 5.2.2",
       "computed": 0.9695390352253841,
       "printed": "0.96953904",
       "agrees": true
     },
     "fast resonance C_2": {
-      "where": "Sect. 5.2.3",
+      "where": "Sect. 5.2.2",
       "computed": 0.03241541433340854,
       "printed": "0.03241541",
       "agrees": true
     },
     "fast resonance z_r": {
-      "where": "Sect. 5.2.3",
+      "where": "Sect. 5.2.2",
       "computed": -0.8227449059486902,
       "printed": "-0.822745",
       "agrees": true
     },
     "fast resonance z_n": {
-      "where": "Sect. 5.2.3",
+      "where": "Sect. 5.2.2",
       "computed": -0.17370999217028354,
       "printed": "-0.173710",
       "agrees": true
     },
     "fast resonance p": {
-      "where": "Sect. 5.2.3",
+      "where": "Sect. 5.2.2",
       "computed": 1.2610147322195686,
       "printed": "1.26101",
       "agrees": true
     },
     "fast resonance D'(0)": {
-      "where": "Sect. 5.2.3",
+      "where": "Sect. 5.2.2",
       "computed": 1.3790637110234492,
       "printed": "1.37906",
       "agrees": true
     },
     "slow resonance C_2, five decimals": {
-      "where": "Sect. 5.2.4",
+      "where": "Sect. 5.2.3",
       "computed": 0.20268823618810886,
       "printed": "0.20269",
       "agrees": true
     },
     "fast resonance C_2, five decimals": {
-      "where": "Sect. 5.2.4",
+      "where": "Sect. 5.2.3",
       "computed": 0.03241541433340854,
       "printed": "0.03242",
       "agrees": true
     },
     "growth rate at m3 = 1e-8": {
-      "where": "Sect. 5.2.3",
+      "where": "Sect. 5.2.2",
       "computed": 0.00035845588190794525,
       "printed": "3.585e-4",
       "agrees": true
     },
     "eta_1 of Saturn at Tethys": {
-      "where": "Sect. 5.2.4",
+      "where": "Sect. 5.2.3",
       "computed": 0.0006813340580519794,
       "printed": "6.8e-4",
       "agrees": true
     },
     "eta_1 of Saturn at Dione": {
-      "where": "Sect. 5.2.4",
+      "where": "Sect. 5.2.3",
       "computed": 0.0004156331330980247,
       "printed": "4.2e-4",
       "agrees": true
     },
     "largest eta, Jupiter": {
-      "where": "Sect. 5.2.4",
+      "where": "Sect. 5.2.3",
       "computed": 1.1883747282371738e-10,
       "printed": "1.2e-10",
       "agrees": true
     },
     "q_0, Sun-Jupiter-Hektor": {
-      "where": "Sect. 5.2.4",
+      "where": "Sect. 5.2.3",
       "computed": 0.03852089649785115,
       "printed": "0.03852090",
       "agrees": true
     },
     "decrease of f_c, Sun-Jupiter-Hektor": {
-      "where": "Sect. 5.2.4",
+      "where": "Sect. 5.2.3",
       "computed": 7.937929704649792e-12,
       "printed": "7.94e-12",
       "agrees": true
     },
     "27 f, Sun-Jupiter-Hektor": {
-      "where": "Sect. 5.2.4",
+      "where": "Sect. 5.2.3",
       "computed": 0.02571560442624588,
       "printed": "0.0257",
       "agrees": true
     },
     "stable example, side r_1": {
-      "where": "Sect. 5.4",
+      "where": "Appendix F",
       "computed": 11.418901244905566,
       "printed": "11.419",
       "agrees": true
     },
     "stable example, side r_2": {
-      "where": "Sect. 5.4",
+      "where": "Appendix F",
       "computed": 12.250344543155338,
       "printed": "12.250",
       "agrees": true
     },
     "stable example, side r_3": {
-      "where": "Sect. 5.4",
+      "where": "Appendix F",
       "computed": 12.257902232454358,
       "printed": "12.258",
       "agrees": true
     },
     "stable example, root 1": {
-      "where": "Sect. 5.4",
+      "where": "Appendix F",
       "computed": -0.8052293612536877,
       "printed": "-0.805",
       "agrees": true
     },
     "stable example, root 2": {
-      "where": "Sect. 5.4",
+      "where": "Appendix F",
       "computed": -0.5286343046175844,
       "printed": "-0.529",
       "agrees": true
     },
     "stable example, root 3": {
-      "where": "Sect. 5.4",
+      "where": "Appendix F",
       "computed": -0.2797576210631818,
       "printed": "-0.280",
       "agrees": true
     },
     "unstable example, real part": {
-      "where": "Sect. 5.4",
+      "where": "Appendix F",
       "computed": -0.41241202407674565,
       "printed": "-0.412",
       "agrees": true
     },
     "unstable example, imaginary part": {
-      "where": "Sect. 5.4",
+      "where": "Appendix F",
       "computed": 0.7219964590879665,
       "printed": "0.722",
       "agrees": true
     },
     "critical fraction, mass-dependent law, r_0 = 5": {
-      "where": "Sect. 5.4",
+      "where": "Appendix F",
       "computed": 0.012513491195917183,
       "printed": "0.0125",
       "agrees": true
     },
     "critical fraction, common law, r_0 = 5": {
-      "where": "Sect. 5.4",
+      "where": "Appendix F",
       "computed": 0.015943642879894252,
       "printed": "0.0159",
       "agrees": true
     },
     "critical fraction, mass-dependent law, r_0 = 12": {
-      "where": "Sect. 5.4",
+      "where": "Appendix F",
       "computed": 0.022101258300961414,
       "printed": "0.0221",
       "agrees": true
     },
     "critical fraction, common law, r_0 = 12": {
-      "where": "Sect. 5.4",
+      "where": "Appendix F",
       "computed": 0.02527240943888713,
       "printed": "0.0253",
       "agrees": true
     },
     "critical fraction, mass-dependent law, r_0 = 40": {
-      "where": "Sect. 5.4",
+      "where": "Appendix F",
       "computed": 0.03182276303502637,
       "printed": "0.0318",
       "agrees": true
     },
     "critical fraction, common law, r_0 = 40": {
-      "where": "Sect. 5.4",
+      "where": "Appendix F",
       "computed": 0.03338816026788902,
       "printed": "0.0334",
       "agrees": true
     },
     "Newtonian critical fraction on m2 = m3": {
-      "where": "Sect. 5.4",
+      "where": "Appendix F",
       "computed": 0.038127305611957756,
       "printed": "0.03813",
       "agrees": true
     },
     "1/r - 1/r^2: lower end of stability, psi/psi_max": {
-      "where": "Sect. 5.5",
+      "where": "Appendix E",
       "computed": 0.5139197073616826,
       "printed": "0.51392",
       "agrees": true
     },
     "1/r - 1/r^2: upper end of stability, psi/psi_max": {
-      "where": "Sect. 5.5",
+      "where": "Appendix E",
       "computed": 0.6871270410115786,
       "printed": "0.68713",
       "agrees": true
     },
     "1/r - 1/r^3: lower end of stability, psi/psi_max": {
-      "where": "Sect. 5.5",
+      "where": "Appendix E",
       "computed": 0.44685559522079993,
       "printed": "0.44686",
       "agrees": true
     },
     "1/r - 1/r^3: upper end of stability, psi/psi_max": {
-      "where": "Sect. 5.5",
+      "where": "Appendix E",
       "computed": 0.4785435653422241,
       "printed": "0.47854",
       "agrees": true
@@ -379,31 +361,31 @@
       "agrees": true
     },
     "stable fraction in the limit of the fold": {
-      "where": "Appendix E",
+      "where": "Appendix E, fold",
       "computed": 0.2556728472287968,
       "printed": "0.25567",
       "agrees": true
     },
     "stable fraction of I1 at y = 1e-4": {
-      "where": "Appendix E",
+      "where": "Appendix E, fold",
       "computed": 0.245951,
       "printed": "0.246",
       "agrees": true
     },
     "standard error of I1": {
-      "where": "Appendix E",
+      "where": "Appendix E, fold",
       "computed": 0.0003045152751497041,
       "printed": "3e-4",
       "agrees": true
     },
     "stable fraction of I2 at y = 1e-4": {
-      "where": "Appendix E",
+      "where": "Appendix E, fold",
       "computed": 0.265763,
       "printed": "0.266",
       "agrees": true
     },
     "standard error of I2": {
-      "where": "Appendix E",
+      "where": "Appendix E, fold",
       "computed": 0.00031235638926633153,
       "printed": "3e-4",
       "agrees": true
@@ -452,8 +434,10 @@
     },
     "resonance_sample": {
       "draws": 7612,
-      "retained": 3000,
-      "positive": 1772,
+      "stable_restricted_problems": 3000,
+      "with_two_positive_stiffnesses": 1772,
+      "unstable_at_the_slow_resonance": 1772,
+      "stable_at_the_fast_resonance": 1772,
       "mass_ratio": 1e-07
     },
     "energy": {
